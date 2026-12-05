@@ -75,9 +75,8 @@
     '.nt89 .nt-sep{color:var(--tm);font-size:11px}',
     '.nt89 .nt-dot{display:inline-block;width:8px;height:8px;border-radius:50%;flex:none;background:var(--fg,var(--tm))}',
     // 盤
-    '.nt89 .nt-board{background:var(--s1);border:1px solid var(--bd);border-radius:var(--rad);padding:8px}',
+    '.nt89 .nt-board{background:var(--s1);border:1px solid var(--bd);border-radius:var(--rad);padding:4px}',
     '.nt89 .nt-grid{display:grid;gap:2px;margin:0 auto;width:100%}',
-    '.nt89 .nt-lab{display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--tm);font-family:var(--mono)}',
     '.nt89 .nt-sw{width:15px;height:15px;border-radius:3px;display:inline-flex;align-items:center;justify-content:center;background:var(--s2)}',
     '.nt89 .nt-cell{position:relative;aspect-ratio:1/1;min-width:0;border-radius:4px;background:var(--s2);display:flex;flex-wrap:wrap;align-items:center;align-content:center;justify-content:center;gap:1px;cursor:pointer;overflow:hidden}',
     '.nt89 .t-wall{background:var(--tm);cursor:default}',
@@ -100,7 +99,7 @@
     '.nt89 .nt-tok.tgt{outline:2px solid var(--td);outline-offset:1px}',
     '.nt89 .nt-tok.ghost{opacity:.6;border-style:dashed;outline:0}',
     '.nt89 .nt-tok.down{opacity:.4;text-decoration:line-through}',
-    '.nt89 .nt-legend{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:8px;font-size:11px;color:var(--ts)}',
+    '.nt89 .nt-legend{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:6px;padding:0 4px 2px;font-size:11px;color:var(--ts)}',
     '.nt89 .nt-lg{display:inline-flex;align-items:center;gap:4px}',
     '.nt89 .nt-sw .nt-ti,.nt89 .nt-sw .nt-ti.corner{position:static;font-size:11px}',
     // ネット空間
@@ -632,12 +631,10 @@
   Board.prototype.gridHtml = function () {
     var m = this.m;
     var h = [];
-    h.push('<div class="nt-grid" style="grid-template-columns:18px repeat(' + m.w + ',minmax(0,1fr));max-width:' + (18 + m.w * 48) + 'px">');
-    h.push('<span></span>');
-    for (var x = 0; x < m.w; x++) h.push('<span class="nt-lab">' + LETTERS.charAt(x) + '</span>');
+    // 座標の目盛りは出さない（盤を広く取るため）。座標は送る文とタップしたマスの title に出る
+    h.push('<div class="nt-grid" style="grid-template-columns:repeat(' + m.w + ',minmax(0,1fr));max-width:' + (m.w * 56) + 'px">');
     for (var y = 0; y < m.h; y++) {
-      h.push('<span class="nt-lab">' + (y + 1) + '</span>');
-      for (x = 0; x < m.w; x++) h.push(this.cellHtml(x, y));
+      for (var x = 0; x < m.w; x++) h.push(this.cellHtml(x, y));
     }
     h.push('</div>');
     return h.join('');
