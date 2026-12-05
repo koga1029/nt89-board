@@ -15,13 +15,17 @@ window.NT89_SAMPLES = {
       { "name": "ライム", "side": "pc", "at": "B6", "hp": "18/25", "armor": 3, "move": 4, "you": true },
       { "name": "ガンマ", "side": "ally", "at": "C6", "hp": "20/20", "armor": 2 },
       { "name": "チンピラA", "side": "foe", "at": "F2", "hp": "8/12", "status": ["出血"] },
-      { "name": "チンピラB", "side": "foe", "at": "E3", "hp": "12/12" },
+      { "name": "チンピラB", "side": "foe", "at": "E3", "hp": "12/12", "from": "H3" },
       { "name": "ドローン", "side": "foe", "at": "H4", "hp": "5/5", "status": ["照準"] },
-      { "name": "屋台の店主", "side": "npc", "at": "A3" }
+      { "name": "屋台の店主", "side": "npc", "at": "B3" }
+    ],
+    "items": [
+      { "name": "弾薬箱", "at": "C2" },
+      { "name": "救急キット", "at": "G6", "icon": "first-aid-kit" }
     ],
     "order": ["ライム", "チンピラA", "ガンマ", "ドローン", "チンピラB"],
     "now": "ライム",
-    "acts": ["射撃", "格闘", "ハック", "隠れる", "アイテム"]
+    "acts": ["射撃", "格闘", "ハック", "隠れる", "拾う", "アイテム"]
   },
 
   'ネット空間のICE戦': {
@@ -33,6 +37,9 @@ window.NT89_SAMPLES = {
       { "name": "ライム", "side": "pc", "at": "2", "hp": "18/25", "move": 1, "you": true },
       { "name": "番犬", "side": "ice", "at": "2", "hp": "15/15", "status": ["追跡"] },
       { "name": "迷路", "side": "ice", "at": "3b", "hp": "20/20" }
+    ],
+    "items": [
+      { "name": "管理者パスワード", "at": "3a", "icon": "key" }
     ],
     "order": ["番犬", "ライム"],
     "now": "ライム",
@@ -57,8 +64,12 @@ window.NT89_SAMPLES = {
       { "name": "ジン", "side": "pc", "at": "D6", "hp": "22/22", "armor": 4, "move": 5, "you": true },
       { "name": "スナイパー", "side": "foe", "at": "B1", "hp": "14/14", "armor": 2, "status": ["照準"] },
       { "name": "警備1", "side": "foe", "at": "H2", "hp": "0/16" },
-      { "name": "警備2", "side": "foe", "at": "J5", "hp": "11/16", "status": ["炎上"] },
+      { "name": "警備2", "side": "foe", "at": "J5", "hp": "11/16", "status": ["炎上"], "from": ["I7", "I6", "J6"] },
       { "name": "人質", "side": "npc", "at": "I8", "status": ["拘束"] }
+    ],
+    "items": [
+      { "name": "時限爆弾", "at": "F3", "icon": "bomb" },
+      { "name": "狙撃銃", "at": "B1", "icon": "crosshair" }
     ],
     "order": ["スナイパー", "ジン", "警備2", "ライム", "警備1"],
     "now": "ジン",

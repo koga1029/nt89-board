@@ -1,8 +1,8 @@
-/*! NT89 battle board v1.0.0 | ネオ東京2089 戦闘盤面 | MIT License */
+/*! NT89 battle board v1.1.0 | ネオ東京2089 戦闘盤面 | MIT License */
 (function (root) {
   'use strict';
 
-  var VERSION = '1.0.0';
+  var VERSION = '1.1.0';
   var MAX_SIDE = 10;
   var LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
@@ -10,7 +10,7 @@
   var TERRAIN = {
     '.': { name: '床', cls: 'floor', walk: 1 },
     '#': { name: '壁', cls: 'wall', walk: 0 },
-    'h': { name: '半遮蔽', cls: 'cover', walk: 0, icon: 'box' },
+    'h': { name: '半遮蔽', cls: 'cover', walk: 0, icon: 'barrier-block' },
     '^': { name: '高所', cls: 'high', walk: 1, icon: 'triangle' },
     '~': { name: '危険', cls: 'hazard', walk: 1, icon: 'alert-triangle' },
     ':': { name: '悪路', cls: 'rough', walk: 2, icon: 'dots' },
@@ -99,6 +99,23 @@
     '.nt89 .nt-tok.tgt{outline:2px solid var(--td);outline-offset:1px}',
     '.nt89 .nt-tok.ghost{opacity:.6;border-style:dashed;outline:0}',
     '.nt89 .nt-tok.down{opacity:.4;text-decoration:line-through}',
+    '.nt89 .nt-cell.from{outline:1.5px dashed var(--bds);outline-offset:-3px}',
+    '.nt89 .nt-cell.hit{outline:2px solid var(--tw);outline-offset:-2px}',
+    '.nt89 .nt-cell.hit.blk{outline-color:var(--td)}',
+    '.nt89 .nt-item{position:relative;z-index:1;width:62%;aspect-ratio:1/1;border-radius:5px;border:1.5px solid var(--tw);background:var(--bgw);color:var(--tw);display:inline-flex;align-items:center;justify-content:center;font-size:15px}',
+    '.nt89 .multi .nt-item{width:46%;font-size:12px}',
+    '.nt89 .nt-item.tgt{outline:2px solid var(--td);outline-offset:1px}',
+    '.nt89 .nt-toks .nt-item{width:28px;font-size:14px}',
+    '.nt89 .nt-icorner{position:absolute;left:2px;bottom:2px;font-size:11px;color:var(--tw)}',
+    '.nt89 .nt-gwrap{position:relative;margin:0 auto;width:100%}',
+    '.nt89 .nt-over{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:2;overflow:visible}',
+    '.nt89 .nt-over polyline,.nt89 .nt-over line{stroke-linecap:round;stroke-linejoin:round}',
+    '.nt89 .nt-trail{stroke:var(--fg);stroke-width:2;stroke-dasharray:2 5;opacity:.75}',
+    '.nt89 .nt-path{stroke:var(--ta);stroke-width:3;opacity:.7}',
+    '.nt89 .nt-los{stroke-width:2}',
+    '.nt89 .nt-los.clear{stroke:var(--tsu)}',
+    '.nt89 .nt-los.half{stroke:var(--tw)}',
+    '.nt89 .nt-los.blocked{stroke:var(--td);stroke-dasharray:5 4}',
     '.nt89 .nt-legend{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:6px;padding:0 4px 2px;font-size:11px;color:var(--ts)}',
     '.nt89 .nt-lg{display:inline-flex;align-items:center;gap:4px}',
     '.nt89 .nt-sw .nt-ti,.nt89 .nt-sw .nt-ti.corner{position:static;font-size:11px}',
@@ -134,6 +151,9 @@
     '.nt89 .nt-note:focus{border-color:var(--ta)}',
     '.nt89 .nt-pv{background:var(--s2);border-radius:6px;padding:8px 10px;min-height:38px;overflow-wrap:anywhere}',
     '.nt89 .nt-hint{font-size:12px;color:var(--tm)}',
+    '.nt89 .nt-det{display:flex;flex-direction:column;gap:1px;margin-top:4px;font-size:12px;color:var(--ts)}',
+    '.nt89 .nt-chip.tgt{border-color:var(--td);background:var(--bgd);color:var(--td)}',
+    '.nt89 .nt-items .nt-chip{font-size:12px;min-height:28px;padding:3px 10px}',
     '.nt89 .nt-sent{font-size:12px;color:var(--tsu)}',
     '.nt89 .nt-btns{display:flex;justify-content:flex-end;gap:6px}',
     '.nt89 .nt-btn{display:inline-flex;align-items:center;gap:5px;min-height:34px;padding:6px 14px;border-radius:999px;border:1px solid var(--bd);font-size:13px}',
@@ -238,9 +258,10 @@
     if (m.mode === 'grid') readMap(d, m);
     else readNet(d, m);
     readUnits(d, m);
+    readItems(d, m);
     readOrder(d, m);
     m.acts = list(d.acts).map(String);
-    if (!m.acts.length) m.acts = DEFAULT_ACTS[m.mode];
+    if (!m.acts.length) m.acts = DEFAULT_ACTS[m.mode].concat(m.items.length ? ['拾う'] : []);
     return m;
   }
 
@@ -349,22 +370,52 @@
         pos: null
       };
       u.down = !!(u.hp && u.hp.cur <= 0);
-      if (m.mode === 'grid') {
-        var p = parseCoord(r.at, m);
-        if (!p) {
-          W.push(name + ' の at "' + (r.at == null ? '' : r.at) + '" が盤の上にありません（A1〜' + coord(m.w - 1, m.h - 1) + '）');
-        } else {
-          u.pos = p;
-          u.place = p.key;
-          if (!TERRAIN[m.cells[p.y][p.x]].walk) W.push(name + ' が通れないマス（' + p.key + '）にいます');
-        }
-      } else {
-        var n = findNode(m, r.at);
-        if (!n) W.push(name + ' の at "' + (r.at == null ? '' : r.at) + '" に当たるノードがありません（1, 2, 3a のように書きます）');
-        else u.place = n.id;
+      var pl = placeOf(m, r.at, name);
+      u.pos = pl.pos;
+      u.place = pl.place;
+      if (u.pos && !TERRAIN[m.cells[u.pos.y][u.pos.x]].walk) W.push(name + ' が通れないマス（' + u.place + '）にいます');
+      // 前のターンの移動の跡。"F2"（出発点だけ。道は最短で引く）か ["F2","F3","E3"]（通った順）
+      if (m.mode === 'grid' && u.pos && r.from != null && r.from !== '') {
+        var pts = list(r.from).map(function (s) { return parseCoord(s, m); });
+        if (pts.some(function (p) { return !p; })) W.push(name + ' の from "' + list(r.from).join(', ') + '" が盤の上にありません');
+        else u.from = pts;
       }
       m.units.push(u);
       if (!m.byName[name]) m.byName[name] = u;
+    });
+  }
+
+  function placeOf(m, at, name) {
+    var raw = at == null ? '' : at;
+    if (m.mode === 'grid') {
+      var p = parseCoord(at, m);
+      if (p) return { pos: p, place: p.key };
+      m.warn.push(name + ' の at "' + raw + '" が盤の上にありません（A1〜' + coord(m.w - 1, m.h - 1) + '）');
+    } else {
+      var n = findNode(m, at);
+      if (n) return { pos: null, place: n.id };
+      m.warn.push(name + ' の at "' + raw + '" に当たるノードがありません（1, 2, 3a のように書きます）');
+    }
+    return { pos: null, place: null };
+  }
+
+  // 床に落ちている物。通れて、射線も遮らない。タップすると対象になる
+  function readItems(d, m) {
+    m.items = [];
+    list(d.items).forEach(function (r, i) {
+      if (!r || typeof r !== 'object' || Array.isArray(r)) {
+        m.warn.push('items の ' + (i + 1) + ' 番目が {…} の形ではありません');
+        return;
+      }
+      var name = r.name != null && r.name !== '' ? String(r.name) : 'アイテム';
+      var pl = placeOf(m, r.at, name);
+      m.items.push({
+        i: m.items.length,
+        name: name,
+        icon: r.icon ? String(r.icon).replace(/^ti-/, '') : 'package',
+        pos: pl.pos,
+        place: pl.place
+      });
     });
   }
 
@@ -386,35 +437,68 @@
     return o.team === 'npc' || o.team !== u.team;
   }
 
-  function reachGrid(m, u) {
-    if (u.move == null || !u.pos) return null;
+  // start から各マスへの道のり（上下左右）。cost は「移動力 × 1000 + 危険地帯を踏んだ数」なので、
+  // 同じ移動力で行けるなら危険地帯を避ける道を選ぶ。u を渡すと、通り抜けられない人を避ける
+  function walk(m, u, start) {
     var occ = {};
-    m.units.forEach(function (o) { if (o !== u && o.pos && !o.down) occ[o.place] = o; });
-    var dist = {};
-    dist[u.place] = 0;
-    var q = [u.pos];
+    if (u) m.units.forEach(function (o) { if (o !== u && o.pos && !o.down) occ[o.place] = o; });
+    var n = m.w * m.h;
+    var cost = [];
+    var prev = [];
+    var done = [];
+    cost[start.y * m.w + start.x] = 0;
     var steps = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-    while (q.length) {
-      var p = q.shift();
-      var d0 = dist[coord(p.x, p.y)];
+    for (;;) {
+      var b = -1;
+      for (var i = 0; i < n; i++) {
+        if (cost[i] != null && !done[i] && (b < 0 || cost[i] < cost[b])) b = i;
+      }
+      if (b < 0) break;
+      done[b] = true;
+      var bx = b % m.w;
+      var by = (b - bx) / m.w;
       for (var s = 0; s < 4; s++) {
-        var x = p.x + steps[s][0];
-        var y = p.y + steps[s][1];
+        var x = bx + steps[s][0];
+        var y = by + steps[s][1];
         if (x < 0 || y < 0 || x >= m.w || y >= m.h) continue;
-        var t = TERRAIN[m.cells[y][x]];
-        if (!t.walk) continue;
-        var k = coord(x, y);
-        if (occ[k] && blocks(occ[k], u)) continue;
-        var nd = d0 + t.walk;
-        if (nd > u.move) continue;
-        if (dist[k] == null || nd < dist[k]) {
-          dist[k] = nd;
-          q.push({ x: x, y: y });
+        var ch = m.cells[y][x];
+        if (!TERRAIN[ch].walk) continue;
+        var o = occ[coord(x, y)];
+        if (o && blocks(o, u)) continue;
+        var j = y * m.w + x;
+        var c = cost[b] + TERRAIN[ch].walk * 1000 + (ch === '~' ? 1 : 0);
+        if (cost[j] == null || c < cost[j]) {
+          cost[j] = c;
+          prev[j] = b;
         }
       }
     }
-    delete dist[u.place];
-    Object.keys(occ).forEach(function (k) { delete dist[k]; });
+    return { cost: cost, prev: prev, w: m.w };
+  }
+
+  // walk() の結果から goal までの道（出発点を含む）。たどり着けなければ null
+  function pathTo(wk, goal) {
+    var j = goal.y * wk.w + goal.x;
+    if (wk.cost[j] == null) return null;
+    var out = [];
+    while (j != null) {
+      out.unshift({ x: j % wk.w, y: Math.floor(j / wk.w) });
+      j = wk.prev[j];
+    }
+    return out;
+  }
+
+  function reachGrid(m, u, wk) {
+    if (u.move == null || !u.pos) return null;
+    var taken = {};
+    m.units.forEach(function (o) { if (o !== u && o.pos && !o.down) taken[o.place] = true; });
+    var dist = {};
+    for (var j = 0; j < wk.cost.length; j++) {
+      if (wk.cost[j] == null) continue;
+      var steps = Math.floor(wk.cost[j] / 1000);
+      var k = coord(j % m.w, Math.floor(j / m.w));
+      if (steps > 0 && steps <= u.move && !taken[k]) dist[k] = steps;
+    }
     return dist;
   }
 
@@ -442,6 +526,93 @@
     return dist;
   }
 
+  // ---------------------------------------------------------------- 射線
+
+  var SIGHT_NAME = { clear: '通る', half: '半遮蔽', blocked: '遮られる' };
+
+  // 2 マスの中心を結ぶ線が中を通るマス（両端は除く）と、ちょうど角を通る点
+  function lineCells(a, b) {
+    var ax = a.x + 0.5, ay = a.y + 0.5;
+    var dx = b.x - a.x, dy = b.y - a.y;
+    var x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x);
+    var y0 = Math.min(a.y, b.y), y1 = Math.max(a.y, b.y);
+    var cells = [];
+    var corners = [];
+    var x, y;
+    for (y = y0; y <= y1; y++) {
+      for (x = x0; x <= x1; x++) {
+        if ((x === a.x && y === a.y) || (x === b.x && y === b.y)) continue;
+        // 線分をマスの四角で切り取り、長さが残れば中を通っている（角に触れるだけなら 0）
+        var t0 = 0, t1 = 1, ok = true;
+        var pq = [[-dx, ax - x], [dx, x + 1 - ax], [-dy, ay - y], [dy, y + 1 - ay]];
+        for (var i = 0; i < 4 && ok; i++) {
+          var p = pq[i][0], q = pq[i][1];
+          if (p === 0) { if (q < 0) ok = false; continue; }
+          var r = q / p;
+          if (p < 0) { if (r > t0) t0 = r; } else if (r < t1) t1 = r;
+        }
+        if (ok && t1 - t0 > 1e-9) cells.push({ x: x, y: y });
+      }
+    }
+    // 格子点を通るか（整数で判定するため座標を 2 倍にする）
+    var Ax = 2 * a.x + 1, Ay = 2 * a.y + 1, Dx = 2 * dx, Dy = 2 * dy;
+    for (y = y0 + 1; y <= y1; y++) {
+      for (x = x0 + 1; x <= x1; x++) {
+        if (Dx * (2 * y - Ay) - Dy * (2 * x - Ax) !== 0) continue;
+        // 線が通る対角とは逆の 2 マスが、角の両脇
+        corners.push(dx * dy > 0 ? [{ x: x, y: y - 1 }, { x: x - 1, y: y }] : [{ x: x - 1, y: y - 1 }, { x: x, y: y }]);
+      }
+    }
+    return { cells: cells, corners: corners };
+  }
+
+  // from から to への射線。others は射線上で半遮蔽になりうる人（撃つ側と撃たれる側は除く）
+  function sight(m, from, to, others) {
+    var res = { kind: 'clear', why: [], hits: [], dist: Math.max(Math.abs(to.x - from.x), Math.abs(to.y - from.y)) };
+    var ln = lineCells(from, to);
+    var i, c;
+    for (i = 0; i < ln.cells.length; i++) {
+      c = ln.cells[i];
+      if (m.cells[c.y][c.x] === '#') {
+        res.kind = 'blocked';
+        res.why = [coord(c.x, c.y) + 'の壁'];
+        res.hits = [coord(c.x, c.y)];
+        return res;
+      }
+    }
+    for (i = 0; i < ln.corners.length; i++) {
+      var k = ln.corners[i];
+      if (m.cells[k[0].y][k[0].x] === '#' && m.cells[k[1].y][k[1].x] === '#') {
+        res.kind = 'blocked';
+        res.hits = [coord(k[0].x, k[0].y), coord(k[1].x, k[1].y)];
+        res.why = [res.hits.join('と') + 'の壁の角'];
+        return res;
+      }
+    }
+    // 高所から高所でない相手を撃つと、半遮蔽（h）は効かない
+    var overCover = m.cells[from.y][from.x] === '^' && m.cells[to.y][to.x] !== '^';
+    ln.cells.forEach(function (c) {
+      var key = coord(c.x, c.y);
+      if (m.cells[c.y][c.x] === 'h' && !overCover && Math.abs(c.x - to.x) <= 1 && Math.abs(c.y - to.y) <= 1) {
+        res.why.push(key + 'の遮蔽物');
+        res.hits.push(key);
+      }
+      others.forEach(function (o) {
+        if (o.pos.x === c.x && o.pos.y === c.y) {
+          res.why.push(o.name + 'が射線上');
+          res.hits.push(key);
+        }
+      });
+    });
+    if (res.why.length) res.kind = 'half';
+    return res;
+  }
+
+  function sightText(s, withWhy) {
+    var w = withWhy && s.why.length ? '（' + s.why.join('、') + '）' : '';
+    return SIGHT_NAME[s.kind] + w + (s.kind === 'blocked' ? '' : '・距離' + s.dist);
+  }
+
   // ---------------------------------------------------------------- 画面
 
   function Board(el, m) {
@@ -463,14 +634,117 @@
   }
 
   Board.prototype.reset = function () {
+    var m = this.m;
     this.move = null;
-    this.target = null; // { unit: u } か { place: 'C4' }
+    this.target = null; // { unit: u } / { item: it } / { place: 'C4' }
     this.act = null;
     this.note = '';
     this.pick = 'move';
     this.sent = false;
     var u = this.actor;
-    this.reach = !u ? null : (this.m.mode === 'grid' ? reachGrid(this.m, u) : reachNet(this.m, u));
+    this.walk = u && m.mode === 'grid' && u.pos ? walk(m, u, u.pos) : null;
+    this.reach = !u ? null : (m.mode === 'grid' ? (this.walk ? reachGrid(m, u, this.walk) : null) : reachNet(m, u));
+  };
+
+  // 宣言どおりに動いたあとの位置（移動先を選んでいれば、操作中の人だけそこにいるとみなす）
+  Board.prototype.posOf = function (u) {
+    if (u === this.actor && this.move && this.m.mode === 'grid') return parseCoord(this.move, this.m);
+    return u.pos;
+  };
+
+  Board.prototype.movePath = function () {
+    if (!this.move || !this.walk) return null;
+    return pathTo(this.walk, parseCoord(this.move, this.m));
+  };
+
+  Board.prototype.targetName = function () {
+    var t = this.target;
+    if (!t) return '';
+    if (t.unit) return t.unit.name;
+    if (t.item) return t.item.name;
+    return this.placeName(t.place);
+  };
+
+  Board.prototype.targetPos = function () {
+    var t = this.target;
+    if (!t || this.m.mode !== 'grid') return null;
+    if (t.unit) return this.posOf(t.unit);
+    if (t.item) return t.item.pos;
+    return parseCoord(t.place, this.m);
+  };
+
+  // 操作中の人から対象への射線
+  Board.prototype.ownSight = function () {
+    var from = this.actor ? this.posOf(this.actor) : null;
+    var to = this.targetPos();
+    if (!from || !to) return null;
+    return sight(this.m, from, to, this.others([this.actor, this.target.unit]));
+  };
+
+  // 射線上で半遮蔽になりうる人（生きていて盤の上にいる人。except は除く）
+  Board.prototype.others = function (except) {
+    var self = this;
+    return this.m.units.filter(function (o) {
+      return except.indexOf(o) < 0 && !o.down && self.posOf(o);
+    }).map(function (o) { return { name: o.name, pos: self.posOf(o) }; });
+  };
+
+  // 敵（foe / ice）から味方（pc / ally）への射線。宣言どおりに動いたあとの位置で数える
+  Board.prototype.enemySight = function () {
+    var self = this;
+    var m = this.m;
+    if (m.mode !== 'grid') return '';
+    var alive = function (team) {
+      return m.units.filter(function (u) { return u.team === team && !u.down && self.posOf(u); });
+    };
+    var us = alive('us');
+    var them = alive('them');
+    if (!us.length || !them.length) return '';
+    return them.map(function (f) {
+      return f.name + '→' + us.map(function (t) {
+        var s = sight(m, self.posOf(f), self.posOf(t), self.others([f, t]));
+        return t.name + '(' + sightText(s, false) + ')';
+      }).join(' ');
+    }).join('／');
+  };
+
+  // 宣言の 1 行目（「ライム：C4へ移動してチンピラAを射撃」）
+  Board.prototype.declaration = function () {
+    var u = this.actor;
+    if (!u) return '';
+    var a = this.act;
+    var tg = this.targetName();
+    var mv = this.move ? this.placeName(this.move) : '';
+    var s = '';
+    if (mv) s += mv + 'へ移動' + (a ? 'して' : '');
+    if (a) s += (tg ? tg + 'を' : '') + a;
+    else if (mv && tg) s += '（対象：' + tg + '）';
+    var note = this.note.trim();
+    if (note) s += s ? '（' + note + '）' : note;
+    return s ? u.name + '：' + s : '';
+  };
+
+  // 宣言の 2 行目から。GM は盤を見られないので、経路と射線は文で渡す
+  Board.prototype.details = function () {
+    var out = [];
+    var path = this.movePath();
+    if (path) {
+      var m = this.m;
+      var hazard = path.slice(1).some(function (p) { return m.cells[p.y][p.x] === '~'; });
+      out.push('経路：' + path.map(function (p) { return coord(p.x, p.y); }).join('→') + (hazard ? '（危険地帯を通る）' : ''));
+    } else if (this.move && this.m.mode === 'grid' && this.walk) {
+      out.push('経路：なし（歩いてはたどり着けない）');
+    }
+    var own = this.ownSight();
+    if (own) out.push('射線：' + sightText(own, true));
+    var foe = this.enemySight();
+    if (foe) out.push('敵からの射線：' + foe);
+    return out;
+  };
+
+  Board.prototype.text = function () {
+    var d = this.declaration();
+    return d ? [d].concat(this.details()).join('\n') : '';
   };
 
   Board.prototype.acts = function () {
@@ -491,23 +765,12 @@
     return !!(this.target && this.target.place === key);
   };
 
-  Board.prototype.text = function () {
-    var u = this.actor;
-    if (!u) return '';
-    var a = this.act;
-    var tg = this.target ? (this.target.unit ? this.target.unit.name : this.placeName(this.target.place)) : '';
-    var mv = this.move ? this.placeName(this.move) : '';
-    var s = '';
-    if (mv) s += mv + 'へ移動' + (a ? 'して' : '');
-    if (a) s += (tg ? tg + 'を' : '') + a;
-    else if (mv && tg) s += '（対象：' + tg + '）';
-    var note = this.note.trim();
-    if (note) s += s ? '（' + note + '）' : note;
-    return s ? u.name + '：' + s : '';
+  Board.prototype.isTargetItem = function (it) {
+    return !!(this.target && this.target.item === it);
   };
 
   Board.prototype.click = function (e) {
-    var b = e.target.closest ? e.target.closest('[data-cmd],[data-act],[data-actor],[data-pick],[data-unit],[data-cell],[data-node]') : null;
+    var b = e.target.closest ? e.target.closest('[data-cmd],[data-act],[data-actor],[data-pick],[data-unit],[data-item],[data-cell],[data-node]') : null;
     if (!b || !this.el.contains(b) || !this.actor) return;
     var d = b.dataset;
     var m = this.m;
@@ -526,6 +789,9 @@
       this.act = this.act === a ? null : a;
     } else if (d.unit != null) {
       this.tapUnit(m.units[Number(d.unit)]);
+    } else if (d.item != null) {
+      var it = m.items[Number(d.item)];
+      this.target = this.isTargetItem(it) ? null : { item: it };
     } else {
       this.tapPlace(d.cell || d.node);
     }
@@ -560,7 +826,7 @@
 
   Board.prototype.send = function () {
     var t = this.text();
-    if (!t || this.sent) return;
+    if (!t || !this.canSend()) return;
     if (typeof root.sendPrompt === 'function') root.sendPrompt(t);
     else if (root.console) root.console.log('[NT89] sendPrompt がありません：' + t);
     this.sent = true;
@@ -576,6 +842,7 @@
     h.push('<div class="nt-board">' + (m.mode === 'grid' ? this.gridHtml() + this.legendHtml() : this.netHtml()) + '</div>');
     h.push(this.panelHtml());
     h.push(this.unitsHtml());
+    h.push(this.itemsHtml());
     if (m.warn.length) {
       h.push('<div class="nt-warn">' + m.warn.map(function (w) {
         return '<span><i class="ti ti-alert-triangle"></i> ' + esc(w) + '</span>';
@@ -631,13 +898,61 @@
   Board.prototype.gridHtml = function () {
     var m = this.m;
     var h = [];
+    // 描くたびに 1 回だけ数える（マスごとに数え直さない）
+    this.sightNow = this.ownSight();
+    this.fromCells = {};
+    var self = this;
+    m.units.forEach(function (u) { if (u.from) self.fromCells[coord(u.from[0].x, u.from[0].y)] = true; });
     // 座標の目盛りは出さない（盤を広く取るため）。座標は送る文とタップしたマスの title に出る
-    h.push('<div class="nt-grid" style="grid-template-columns:repeat(' + m.w + ',minmax(0,1fr));max-width:' + (m.w * 56) + 'px">');
+    h.push('<div class="nt-gwrap" style="max-width:' + (m.w * 56) + 'px">');
+    h.push('<div class="nt-grid" style="grid-template-columns:repeat(' + m.w + ',minmax(0,1fr))">');
     for (var y = 0; y < m.h; y++) {
       for (var x = 0; x < m.w; x++) h.push(this.cellHtml(x, y));
     }
     h.push('</div>');
+    h.push(this.overlaySvg());
+    h.push('</div>');
     return h.join('');
+  };
+
+  // 前のターンの移動の跡（GM が from を書いたときだけ）
+  Board.prototype.trail = function (u) {
+    if (!u.from || !u.pos) return null;
+    if (u.from.length > 1) return u.from.concat([u.pos]);
+    return pathTo(walk(this.m, null, u.from[0]), u.pos) || [u.from[0], u.pos];
+  };
+
+  // 盤の上に重ねる線: 前のターンの跡・宣言中の移動の経路・射線
+  Board.prototype.overlaySvg = function () {
+    var m = this.m;
+    var self = this;
+    var parts = [];
+    var NS = ' fill="none" vector-effect="non-scaling-stroke"';
+    var pts = function (arr) {
+      return arr.map(function (p) { return (p.x + 0.5) + ',' + (p.y + 0.5); }).join(' ');
+    };
+    m.units.forEach(function (u) {
+      var tr = self.trail(u);
+      if (tr && tr.length > 1) parts.push('<polyline class="nt-trail c-' + u.color + '" points="' + pts(tr) + '"' + NS + '/>');
+    });
+    var path = this.movePath();
+    if (path && path.length > 1) parts.push('<polyline class="nt-path" points="' + pts(path) + '"' + NS + '/>');
+    var s = this.sightNow;
+    if (s) {
+      var a = this.posOf(this.actor);
+      var b = this.targetPos();
+      parts.push('<line class="nt-los ' + s.kind + '" x1="' + (a.x + 0.5) + '" y1="' + (a.y + 0.5) + '" x2="' + (b.x + 0.5) + '" y2="' + (b.y + 0.5) + '"' + NS + '/>');
+    }
+    if (!parts.length) return '';
+    return '<svg class="nt-over" viewBox="0 0 ' + m.w + ' ' + m.h + '" preserveAspectRatio="none" aria-hidden="true">' + parts.join('') + '</svg>';
+  };
+
+  Board.prototype.itemsAt = function (key) {
+    return this.m.items.filter(function (it) { return it.place === key; });
+  };
+
+  Board.prototype.itemHtml = function (it) {
+    return '<button type="button" class="nt-item' + (this.isTargetItem(it) ? ' tgt' : '') + '" data-item="' + it.i + '" title="' + esc(it.name) + '" aria-label="' + esc(it.name) + '"><i class="ti ti-' + esc(it.icon) + '"></i></button>';
   };
 
   Board.prototype.cellHtml = function (x, y) {
@@ -646,18 +961,25 @@
     var key = coord(x, y);
     var t = TERRAIN[m.cells[y][x]];
     var us = this.unitsAt(key);
+    var its = this.itemsAt(key);
     var ghost = this.actor && this.move === key;
     var n = us.length + (ghost ? 1 : 0);
+    var s = this.sightNow;
     var cls = 'nt-cell t-' + t.cls;
-    if (n > 1) cls += ' multi';
+    if ((n || its.length) > 1) cls += ' multi';
     if (this.reach && this.reach[key] != null) cls += ' reach';
     if (this.move === key) cls += ' sel';
     if (this.isTargetPlace(key)) cls += ' tgt';
+    if (this.fromCells[key] && !n) cls += ' from';
+    if (s && s.hits.indexOf(key) >= 0) cls += ' hit' + (s.kind === 'blocked' ? ' blk' : '');
     var inner = '';
     if (t.icon) inner += '<i class="ti ti-' + t.icon + ' nt-ti' + (t.walk ? ' corner' : '') + '"></i>';
+    // 人がいるマスの物は隅の小さな印だけ（下の一覧からタップできる）
+    if (n) inner += its.length ? '<i class="ti ti-' + esc(its[0].icon) + ' nt-icorner"></i>' : '';
+    else inner += its.map(function (it) { return self.itemHtml(it); }).join('');
     inner += us.map(function (u) { return self.tokHtml(u); }).join('');
     if (ghost) inner += this.tokHtml(this.actor, true);
-    if (this.isTargetPlace(key) && !n) inner += '<i class="ti ti-crosshair nt-mk"></i>';
+    if (this.isTargetPlace(key) && !n && !its.length) inner += '<i class="ti ti-crosshair nt-mk"></i>';
     return '<div class="' + cls + '" data-cell="' + key + '" title="' + key + ' ' + t.name + '">' + inner + '</div>';
   };
 
@@ -694,7 +1016,8 @@
     if (this.move === n.id) cls += ' sel';
     if (this.isTargetPlace(n.id)) cls += ' tgt';
     var icon = n.ice ? 'shield-lock' : (n.layer === 0 ? 'door-enter' : 'server');
-    var toks = this.unitsAt(n.id).map(function (u) { return self.tokHtml(u); }).join('');
+    var toks = this.unitsAt(n.id).map(function (u) { return self.tokHtml(u); }).join('') +
+      this.itemsAt(n.id).map(function (it) { return self.itemHtml(it); }).join('');
     if (this.actor && this.move === n.id) toks += this.tokHtml(this.actor, true);
     if (this.isTargetPlace(n.id)) toks += '<i class="ti ti-crosshair nt-mk" style="color:var(--td);font-size:15px"></i>';
     return '<div class="' + cls + '" data-node="' + n.id + '">' +
@@ -718,19 +1041,28 @@
     }).join('') + '</svg>';
   }
 
+  // 対象だけ選んで行動がまだ（何をするか分からないので送らせない）
+  Board.prototype.needAct = function () {
+    return !!(this.target && !this.act && !this.move && !this.note.trim());
+  };
+
   Board.prototype.canSend = function () {
-    return !!this.text() && !this.sent && !(this.target && !this.act && !this.move && !this.note.trim());
+    return !!this.declaration() && !this.sent && !this.needAct();
   };
 
   Board.prototype.previewHtml = function () {
-    var t = this.text();
+    var d = this.declaration();
     var h = '';
-    if (this.target && !this.act && !this.move && !this.note.trim()) {
-      h = '<span class="nt-hint">行動を選んでください（対象：' + esc(this.target.unit ? this.target.unit.name : this.placeName(this.target.place)) + '）</span>';
-    } else if (t) {
-      h = esc(t);
+    if (this.needAct()) {
+      h = '<span class="nt-hint">行動を選んでください（対象：' + esc(this.targetName()) + '）</span>';
+    } else if (d) {
+      h = esc(d);
     } else {
-      h = '<span class="nt-hint">' + (this.m.mode === 'grid' ? 'マス' : 'ノード') + 'をタップで移動先、相手をタップで対象。行動を選んで送信</span>';
+      h = '<span class="nt-hint">' + (this.m.mode === 'grid' ? 'マス' : 'ノード') + 'をタップで移動先、相手や物をタップで対象。行動を選んで送信</span>';
+    }
+    if (d || this.target || this.move) {
+      var det = this.details();
+      if (det.length) h += '<div class="nt-det">' + det.map(function (l) { return '<span>' + esc(l) + '</span>'; }).join('') + '</div>';
     }
     if (this.move && this.reach && this.reach[this.move] == null) {
       h += '<div class="nt-hint"><i class="ti ti-alert-circle"></i> 移動力の外です（判定は GM）</div>';
@@ -799,6 +1131,17 @@
       return '<button type="button" class="' + cls + '" data-unit="' + u.i + '">' +
         '<span class="nt-un"><span class="nt-dot"></span>' + esc(u.name) + (u.you ? '<i class="ti ti-user"></i>' : '') + '</span>' +
         hp + '<span class="nt-meta">' + meta.join('') + '</span>' + sts + '</button>';
+    }).join('') + '</div>';
+  };
+
+  Board.prototype.itemsHtml = function () {
+    var self = this;
+    var m = this.m;
+    if (!m.items.length) return '';
+    return '<div class="nt-row nt-items"><span class="nt-k">アイテム</span>' + m.items.map(function (it) {
+      return '<button type="button" class="nt-chip' + (self.isTargetItem(it) ? ' tgt' : '') + '" data-item="' + it.i + '">' +
+        '<i class="ti ti-' + esc(it.icon) + '"></i>' + esc(it.name) +
+        (it.place ? '<span class="nt-sub">' + esc(m.mode === 'grid' ? it.place : self.placeName(it.place)) + '</span>' : '') + '</button>';
     }).join('') + '</div>';
   };
 
