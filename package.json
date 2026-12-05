@@ -1,0 +1,13 @@
+{
+  "name": "nt89-board",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ネオ東京2089 の戦闘盤面を claude.ai のウィジェットに描くライブラリ",
+  "license": "MIT",
+  "scripts": {
+    "build": "terser src/battle.js --compress --mangle --comments some --output dist/battle.min.js && node -e \"require('fs').copyFileSync('src/battle.js','dist/battle.js')\""
+  },
+  "devDependencies": {
+    "terser": "^5.36.0"
+  }
+}
