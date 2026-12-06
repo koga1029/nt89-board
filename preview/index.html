@@ -7,30 +7,31 @@
 <!-- 本番のウィジェットでは読み込み済みのアイコン。プレビューでは自分で読む -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css">
 <style>
-  /* チャット側の CSS 変数を仮に定義したもの（ライト） */
+  /* チャット側の CSS 変数を仮に定義したもの（ライト）。値は本番のスクリーンショットから拾った。
+     本番では surface-2 が白（盛り上がった面）、surface-1 がページの色、bg-neutral が灰色の地 */
   :root {
-    --text-primary: #1f1e1d; --text-secondary: #5b5a56; --text-muted: #8d8b85;
-    --surface-1: #ffffff; --surface-2: #f5f4ef; --bg-neutral: #ebe9e2;
-    --border: rgba(31, 30, 29, .12); --border-strong: rgba(31, 30, 29, .28);
-    --bg-danger: #fbeaea; --text-danger: #b42a2a;
-    --bg-success: #e8f3ea; --text-success: #2a7a3b;
-    --bg-warning: #fbf1dc; --text-warning: #8f5d07;
-    --bg-accent: #e9effd; --text-accent: #2d5bd0;
+    --text-primary: #1f1f1f; --text-secondary: #5e5e5e; --text-muted: #878787;
+    --surface-0: #f0f0f0; --surface-1: #ffffff; --surface-2: #ffffff; --bg-neutral: #f3f3f3;
+    --border: #e8e8e8; --border-strong: #c5c5c5;
+    --bg-danger: #fae9e5; --text-danger: #a32627;
+    --bg-success: #e6f2e4; --text-success: #016b11;
+    --bg-warning: #fff7e3; --text-warning: #885902;
+    --bg-accent: #e6effc; --text-accent: #1858ab;
     --radius: 8px;
     --font-sans: system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Yu Gothic UI", sans-serif;
     --font-mono: ui-monospace, Menlo, Consolas, monospace;
-    --page: #faf9f5;
+    --page: #ffffff;
   }
-  /* ダーク */
+  /* ダーク（推定。本番の値はまだ拾っていない） */
   .dark {
-    --text-primary: #ecebe6; --text-secondary: #b5b3ac; --text-muted: #85837d;
-    --surface-1: #2a2a27; --surface-2: #34332f; --bg-neutral: #3d3c38;
-    --border: rgba(236, 235, 230, .12); --border-strong: rgba(236, 235, 230, .3);
-    --bg-danger: #4a2524; --text-danger: #f19a94;
-    --bg-success: #20392a; --text-success: #8fd3a0;
-    --bg-warning: #43351b; --text-warning: #ecc177;
-    --bg-accent: #24324f; --text-accent: #9db8f5;
-    --page: #1f1e1c;
+    --text-primary: #ededed; --text-secondary: #a3a3a3; --text-muted: #707070;
+    --surface-0: #0f0f0f; --surface-1: #191919; --surface-2: #1f1f1f; --bg-neutral: #262626;
+    --border: rgba(255, 255, 255, .09); --border-strong: rgba(255, 255, 255, .22);
+    --bg-danger: #3a1f1e; --text-danger: #f1a19b;
+    --bg-success: #1c3320; --text-success: #8fd39a;
+    --bg-warning: #3a2f14; --text-warning: #e8c46e;
+    --bg-accent: #1d2b44; --text-accent: #93b6f2;
+    --page: #191919;
   }
   body { margin: 0; background: var(--page); color: var(--text-primary); font-family: var(--font-sans); font-size: 13px; }
   .wrap { display: flex; flex-wrap: wrap; gap: 24px; padding: 20px; align-items: flex-start; }
@@ -79,7 +80,7 @@
 
 <script src="samples.js"></script>
 <script>
-  var CDN = 'https://cdn.jsdelivr.net/gh/koga1029/nt89-board@v1.4.0/dist/battle.min.js';
+  var CDN = 'https://cdn.jsdelivr.net/gh/koga1029/nt89-board@v1.4.1/dist/battle.min.js';
   var params = new URLSearchParams(location.search);
   var useMin = params.get('min') === '1';
 

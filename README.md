@@ -27,11 +27,11 @@ GM（Claude）は毎ターン **盤面 JSON ＋ 数行の呼び出しコード**
 
 ```html
 <div id="nt-board"></div>
-<script src="https://cdn.jsdelivr.net/gh/koga1029/nt89-board@v1.4.0/dist/battle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/koga1029/nt89-board@v1.4.1/dist/battle.min.js"></script>
 <script>NT89.render('#nt-board', { ...盤面JSON... })</script>
 ```
 
-URL は必ず**タグ（`@v1.4.0`）かコミットで固定**する。ブランチ指定（`@main`）は jsDelivr のキャッシュが残り、
+URL は必ず**タグ（`@v1.4.1`）かコミットで固定**する。ブランチ指定（`@main`）は jsDelivr のキャッシュが残り、
 更新が反映されたりされなかったりする。
 
 `NT89.render(描画先, 盤面)` の盤面は、オブジェクトでも JSON 文字列でもよい。
@@ -225,10 +225,10 @@ python -m http.server 8089 --directory nt89-board
 ## 更新して配信し直す
 
 1. `src/battle.js` を直し、プレビューで確かめる
-2. `src/battle.js` 冒頭と `package.json` の版を上げる（例: 1.4.1）
+2. `src/battle.js` 冒頭と `package.json` の版を上げる（例: 1.4.2）
 3. `npm run build`
-4. コミットして、新しいタグ（`v1.4.1` など）を打って push
-5. GM 用メモの URL の `@v1.4.0` を新しいタグに書き換える
+4. コミットして、新しいタグ（`v1.4.2` など）を打って push
+5. GM 用メモの URL の `@v1.4.1` を新しいタグに書き換える
 
 **一度打ったタグは付け直さない。**jsDelivr はタグの中身を長くキャッシュするので、同じ名前で中身を変えても届かない。
 
