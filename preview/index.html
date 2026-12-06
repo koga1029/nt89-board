@@ -79,7 +79,7 @@
 
 <script src="samples.js"></script>
 <script>
-  var CDN = 'https://cdn.jsdelivr.net/gh/koga1029/nt89-board@v1.1.0/dist/battle.min.js';
+  var CDN = 'https://cdn.jsdelivr.net/gh/koga1029/nt89-board@v1.2.0/dist/battle.min.js';
   var params = new URLSearchParams(location.search);
   var useMin = params.get('min') === '1';
 
@@ -91,7 +91,8 @@
   };
 
   var lib = document.createElement('script');
-  lib.src = useMin ? '../dist/battle.min.js' : '../src/battle.js';
+  // 書き換えた本体がブラウザのキャッシュで古いまま読まれないように、毎回クエリを変える
+  lib.src = (useMin ? '../dist/battle.min.js' : '../src/battle.js') + '?t=' + Date.now();
   lib.onload = start;
   lib.onerror = function () {
     document.getElementById('nt-board').textContent = lib.src + ' を読めません' + (useMin ? '（npm run build で作ります）' : '');

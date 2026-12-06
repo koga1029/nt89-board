@@ -1,8 +1,8 @@
-/*! NT89 battle board v1.1.0 | ネオ東京2089 戦闘盤面 | MIT License */
+/*! NT89 battle board v1.2.0 | ネオ東京2089 戦闘盤面 | MIT License */
 (function (root) {
   'use strict';
 
-  var VERSION = '1.1.0';
+  var VERSION = '1.2.0';
   var MAX_SIDE = 10;
   var LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
@@ -55,6 +55,7 @@
     '.nt89{--tp:var(--text-primary,#1d1d1f);--ts:var(--text-secondary,#55565a);--tm:var(--text-muted,#8a8b90);--s1:var(--surface-1,#fff);--s2:var(--surface-2,#f3f3f1);--bgn:var(--bg-neutral,#e9e9e6);--bd:var(--border,rgba(0,0,0,.12));--bds:var(--border-strong,rgba(0,0,0,.28));--bgd:var(--bg-danger,#fdecec);--td:var(--text-danger,#b3261e);--bgs:var(--bg-success,#e7f5ea);--tsu:var(--text-success,#1f7a3a);--bgw:var(--bg-warning,#fdf4dd);--tw:var(--text-warning,#94600a);--bga:var(--bg-accent,#e8eeff);--ta:var(--text-accent,#2f5bd3);--rad:var(--radius,8px);--mono:var(--font-mono,ui-monospace,Menlo,Consolas,monospace);font-family:var(--font-sans,system-ui,-apple-system,sans-serif);font-size:13px;line-height:1.45;font-weight:400;color:var(--tp);display:flex;flex-direction:column;gap:10px;text-align:left;-webkit-tap-highlight-color:transparent}',
     '.nt89 *{box-sizing:border-box}',
     '.nt89 button{font:inherit;color:inherit;background:none;border:0;margin:0;padding:0;cursor:pointer;text-align:inherit}',
+    '.nt89 button:focus-visible,.nt89 [role=button]:focus-visible,.nt89 summary:focus-visible{outline:2px solid var(--ta);outline-offset:2px}',
     '.nt89 .ti{line-height:1}',
     '.nt89 .c-accent{--fg:var(--ta);--bg:var(--bga)}',
     '.nt89 .c-success{--fg:var(--tsu);--bg:var(--bgs)}',
@@ -66,49 +67,76 @@
     '.nt89 .nt-head>.ti{font-size:17px;color:var(--ts)}',
     '.nt89 .nt-title{flex:1;min-width:0;overflow-wrap:anywhere}',
     '.nt89 .nt-badge{font-size:11px;font-weight:500;padding:2px 8px;border-radius:999px;background:var(--bga);color:var(--ta);white-space:nowrap}',
-    '.nt89 .nt-round{font-family:var(--mono);font-size:12px;font-weight:400;color:var(--ts);border:1px solid var(--bd);border-radius:999px;padding:1px 8px;white-space:nowrap}',
-    '.nt89 .nt-order{display:flex;flex-wrap:wrap;align-items:center;gap:4px}',
-    '.nt89 .nt-k{font-size:11px;color:var(--tm);margin-right:2px;white-space:nowrap}',
-    '.nt89 .nt-oc{display:inline-flex;align-items:center;gap:4px;font-size:12px;padding:2px 8px;border-radius:999px;border:1px solid var(--bd);color:var(--ts);white-space:nowrap}',
-    '.nt89 .nt-oc.now{border-color:var(--fg);background:var(--bg);color:var(--fg);font-weight:500}',
-    '.nt89 .nt-oc.down{opacity:.45;text-decoration:line-through}',
-    '.nt89 .nt-sep{color:var(--tm);font-size:11px}',
+    '.nt89 .nt-round{font-family:var(--mono);font-size:12px;color:var(--ts);border:1px solid var(--bd);border-radius:999px;padding:1px 8px;white-space:nowrap}',
+    '.nt89 .nt-k{font-size:11px;color:var(--tm);white-space:nowrap}',
+    '.nt89 .nt-order{display:flex;flex-wrap:wrap;align-items:center;gap:2px}',
+    '.nt89 .nt-order>.nt-k{margin-right:6px}',
+    '.nt89 .nt-oc{display:inline-flex;align-items:center;gap:6px;padding:2px;border-radius:999px;font-size:12px;white-space:nowrap}',
+    '.nt89 .nt-oc.now{padding-right:10px;background:var(--bg);color:var(--fg);font-weight:500}',
+    '.nt89 .nt-oc.down{opacity:.45}',
+    '.nt89 .nt-sep{font-size:11px;color:var(--tm)}',
     '.nt89 .nt-dot{display:inline-block;width:8px;height:8px;border-radius:50%;flex:none;background:var(--fg,var(--tm))}',
+    // 小さなコマ（行動順・一覧・操作する人）。味方と中立は丸、敵は角の丸い四角
+    '.nt89 .nt-mt{display:inline-flex;align-items:center;justify-content:center;flex:none;width:26px;height:26px;border-radius:50%;border:1.5px solid var(--fg);background:var(--bg);color:var(--fg);font-size:11px;font-weight:500;line-height:1;letter-spacing:-.05em;white-space:nowrap;overflow:hidden}',
+    '.nt89 .nt-mt.them{border-radius:7px}',
+    '.nt89 .nt-mt.down{border-style:dashed;opacity:.55}',
     // 盤
     '.nt89 .nt-board{background:var(--s1);border:1px solid var(--bd);border-radius:var(--rad);padding:4px}',
-    '.nt89 .nt-grid{display:grid;gap:2px;margin:0 auto;width:100%}',
-    '.nt89 .nt-sw{width:15px;height:15px;border-radius:3px;display:inline-flex;align-items:center;justify-content:center;background:var(--s2)}',
-    '.nt89 .nt-cell{position:relative;aspect-ratio:1/1;min-width:0;border-radius:4px;background:var(--s2);display:flex;flex-wrap:wrap;align-items:center;align-content:center;justify-content:center;gap:1px;cursor:pointer;overflow:hidden}',
-    '.nt89 .t-wall{background:var(--tm);cursor:default}',
-    '.nt89 .t-cover{background:var(--s1);border:1.5px solid var(--bds)}',
-    '.nt89 .t-high{background:var(--bgw)}',
-    '.nt89 .t-hazard{background:var(--bgd)}',
+    '.nt89 .nt-sw{width:16px;height:16px;flex:none;border:0 solid transparent;border-radius:4px;background:var(--s2);display:inline-flex;align-items:center;justify-content:center}',
+    '.nt89 .nt-gwrap{position:relative;margin:0 auto;width:100%;isolation:isolate}',
+    '.nt89 .nt-grid{display:grid;gap:2px;width:100%;min-height:0}',
+    '.nt89 .nt-cell{position:relative;min-width:0;min-height:0;border:0 solid transparent;border-radius:4px;background:var(--s2);display:flex;flex-wrap:wrap;align-items:center;align-content:center;justify-content:center;gap:1px;cursor:pointer}',
+    '.nt89 .t-wall{background:var(--tm)}',
+    '.nt89 .t-high{background:var(--bgw);border-color:var(--tw);border-width:1.5px 1.5px 4px}',
+    '.nt89 .t-hazard{background:var(--bgd);border:1.5px dashed var(--td)}',
     '.nt89 .t-rough{background:var(--bgn)}',
+    '.nt89 .t-floor.reach,.nt89 .t-door.reach{background:var(--bga)}',
+    // つながった地形（壁・高所・危険・悪路）は右と下のすき間を埋めて、ひとかたまりに描く
+    '.nt89 .mn{border-top-width:0;border-top-left-radius:0;border-top-right-radius:0}',
+    '.nt89 .ms{border-bottom-width:0;border-bottom-left-radius:0;border-bottom-right-radius:0;margin-bottom:-2px}',
+    '.nt89 .mw{border-left-width:0;border-top-left-radius:0;border-bottom-left-radius:0}',
+    '.nt89 .me{border-right-width:0;border-top-right-radius:0;border-bottom-right-radius:0;margin-right:-2px}',
+    '.nt89 .nt-cell>*{position:relative}',
     '.nt89 .nt-ti{font-size:16px;color:var(--tm)}',
-    '.nt89 .nt-ti.corner{position:absolute;top:2px;right:2px;font-size:11px}',
+    '.nt89 .nt-cell>.nt-ti.corner{position:absolute;top:2px;right:2px;font-size:11px}',
     '.nt89 .t-high .nt-ti{color:var(--tw)}',
     '.nt89 .t-hazard .nt-ti{color:var(--td)}',
-    '.nt89 .t-floor.reach,.nt89 .t-door.reach,.nt89 .t-rough.reach{background:var(--bga)}',
-    '.nt89 .t-high.reach,.nt89 .t-hazard.reach{outline:1.5px dashed var(--ta);outline-offset:-2px}',
+    '.nt89 .nt-blk{width:66%;aspect-ratio:1/1;border-radius:4px;background:var(--bgn);border:1.5px solid var(--bds);border-bottom-width:4px;display:inline-flex;align-items:center;justify-content:center;color:var(--ts);font-size:13px}',
+    '.nt89 .nt-cell.reach.empty::after{content:"";position:absolute;left:41%;top:41%;width:18%;height:18%;border-radius:50%;background:var(--ta);opacity:.5}',
+    '@media (hover:hover){.nt89 .nt-cell:hover{outline:1.5px solid var(--bds);outline-offset:-2px}.nt89 .nt-node:hover{border-color:var(--ta)}.nt89 .nt-act:hover,.nt89 .nt-slot:hover{border-color:var(--ta)}.nt89 .nt-u:hover{background:var(--s2)}}',
     '.nt89 .nt-cell.sel{outline:2px solid var(--ta);outline-offset:-2px}',
     '.nt89 .nt-cell.tgt{outline:2px solid var(--td);outline-offset:-2px}',
-    '.nt89 .nt-cell>.nt-mk{font-size:15px;color:var(--td)}',
-    '.nt89 .nt-tok{position:relative;z-index:1;width:74%;aspect-ratio:1/1;border-radius:50%;border:1.5px solid var(--fg);background:var(--bg);color:var(--fg);font-size:11px;font-weight:500;line-height:1;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;overflow:hidden;letter-spacing:-.04em}',
-    '.nt89 .multi .nt-tok{width:46%}',
-    '.nt89 .nt-tok.me{border-width:2.5px;outline:2px solid var(--ta);outline-offset:1px}',
-    '.nt89 .nt-tok.tgt{outline:2px solid var(--td);outline-offset:1px}',
-    '.nt89 .nt-tok.ghost{opacity:.6;border-style:dashed;outline:0}',
-    '.nt89 .nt-tok.down{opacity:.4;text-decoration:line-through}',
     '.nt89 .nt-cell.from{outline:1.5px dashed var(--bds);outline-offset:-3px}',
     '.nt89 .nt-cell.hit{outline:2px solid var(--tw);outline-offset:-2px}',
     '.nt89 .nt-cell.hit.blk{outline-color:var(--td)}',
-    '.nt89 .nt-item{position:relative;z-index:1;width:62%;aspect-ratio:1/1;border-radius:5px;border:1.5px solid var(--tw);background:var(--bgw);color:var(--tw);display:inline-flex;align-items:center;justify-content:center;font-size:15px}',
+    '.nt89 .nt-cell>.nt-mk{z-index:3;font-size:16px;color:var(--td)}',
+    // コマ。縁が HP の残り
+    '.nt89 .nt-tok{position:relative;z-index:2;width:74%;aspect-ratio:1/1;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:var(--fg);font-size:11px;font-weight:500;line-height:1;letter-spacing:-.05em;white-space:nowrap}',
+    '.nt89 .nt-tok.them{border-radius:26%}',
+    '.nt89 .multi .nt-tok{width:46%}',
+    '.nt89 .nt-ring{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible}',
+    '.nt89 .nt-ring .bg{fill:var(--bg);stroke:var(--fg);stroke-opacity:.25;stroke-width:3}',
+    '.nt89 .nt-ring .hp{fill:none;stroke:var(--fg);stroke-width:3}',
+    '.nt89 .nt-tm{position:relative}',
+    '.nt89 .nt-tok.me{outline:2px solid var(--ta);outline-offset:2px}',
+    '.nt89 .nt-tok.tgt{outline:2px solid var(--td);outline-offset:2px}',
+    '.nt89 .nt-tok.ghost{opacity:.7}',
+    '.nt89 .nt-tok.ghost .bg{stroke-dasharray:3 3;stroke-opacity:1;stroke-width:2;fill-opacity:.6}',
+    '.nt89 .nt-tok.down{opacity:.45}',
+    '.nt89 .nt-tok.down .bg{stroke-dasharray:3 3}',
+    // マスの隅の小さな印（左上 = 射線、右下 = 状態、左下 = 足もとの物）
+    '.nt89 .nt-cell>.nt-cb{position:absolute;z-index:3;width:15px;height:15px;border-radius:50%;background:var(--s1);display:inline-flex;align-items:center;justify-content:center;font-size:11px}',
+    '.nt89 .nt-cb{color:var(--fg)}',
+    '.nt89 .nt-cb.tl{top:1px;left:1px}',
+    '.nt89 .nt-cb.br{bottom:1px;right:1px}',
+    '.nt89 .nt-cb.bl{bottom:1px;left:1px}',
+    '.nt89 .los-clear{color:var(--tsu)}',
+    '.nt89 .los-half{color:var(--tw)}',
+    '.nt89 .los-blocked{color:var(--tm)}',
+    '.nt89 .nt-item{position:relative;z-index:2;width:60%;aspect-ratio:1/1;border-radius:5px;border:1.5px solid var(--tw);background:var(--bgw);color:var(--tw);display:inline-flex;align-items:center;justify-content:center;font-size:15px}',
     '.nt89 .multi .nt-item{width:46%;font-size:12px}',
     '.nt89 .nt-item.tgt{outline:2px solid var(--td);outline-offset:1px}',
-    '.nt89 .nt-toks .nt-item{width:28px;font-size:14px}',
-    '.nt89 .nt-icorner{position:absolute;left:2px;bottom:2px;font-size:11px;color:var(--tw)}',
-    '.nt89 .nt-gwrap{position:relative;margin:0 auto;width:100%}',
-    '.nt89 .nt-over{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:2;overflow:visible}',
+    '.nt89 .nt-over{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:1;overflow:visible}',
     '.nt89 .nt-over polyline,.nt89 .nt-over line{stroke-linecap:round;stroke-linejoin:round}',
     '.nt89 .nt-trail{stroke:var(--fg);stroke-width:2;stroke-dasharray:2 5;opacity:.75}',
     '.nt89 .nt-path{stroke:var(--ta);stroke-width:3;opacity:.7}',
@@ -116,56 +144,99 @@
     '.nt89 .nt-los.clear{stroke:var(--tsu)}',
     '.nt89 .nt-los.half{stroke:var(--tw)}',
     '.nt89 .nt-los.blocked{stroke:var(--td);stroke-dasharray:5 4}',
-    '.nt89 .nt-legend{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:6px;padding:0 4px 2px;font-size:11px;color:var(--ts)}',
+    '.nt89 .nt-legend{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin-top:6px;padding:0 4px 2px;font-size:11px;color:var(--ts)}',
     '.nt89 .nt-lg{display:inline-flex;align-items:center;gap:4px}',
-    '.nt89 .nt-sw .nt-ti,.nt89 .nt-sw .nt-ti.corner{position:static;font-size:11px}',
+    '.nt89 .nt-lg>.ti{font-size:13px}',
+    '.nt89 .nt-sw .nt-ti{font-size:11px}',
+    '.nt89 .nt-sw.t-high{border-width:1.5px 1.5px 3.5px}',
+    '.nt89 .nt-sw.sw-cover{background:var(--bgn);border:1.5px solid var(--bds);border-bottom-width:3.5px}',
+    '.nt89 .nt-sw.sw-reach{background:var(--bga)}',
+    '.nt89 .nt-sw.sw-reach::after{content:"";width:6px;height:6px;border-radius:50%;background:var(--ta);opacity:.5}',
     // ネット空間
-    '.nt89 .nt-net{display:flex;flex-direction:column;max-width:460px;margin:0 auto}',
+    '.nt89 .nt-net{display:flex;flex-direction:column;max-width:460px;margin:0 auto;padding:2px}',
     '.nt89 .nt-layer{display:grid;gap:8px}',
-    '.nt89 .nt-node{border:1px solid var(--bds);background:var(--s2);border-radius:6px;padding:6px 7px;min-height:52px;min-width:0;cursor:pointer;display:flex;flex-direction:column;gap:5px}',
-    '.nt89 .nt-node.ice{border-color:var(--td);background:var(--bgd)}',
+    '.nt89 .nt-node{border:1px solid var(--bds);background:var(--s2);border-radius:6px;padding:6px 7px;min-height:54px;min-width:0;cursor:pointer;display:flex;flex-direction:column;gap:5px}',
+    '.nt89 .nt-node.ice{border-color:var(--tw);background:var(--bgw)}',
     '.nt89 .nt-node.reach{border-style:dashed;border-color:var(--ta)}',
     '.nt89 .nt-node.reach:not(.ice){background:var(--bga)}',
     '.nt89 .nt-node.sel{outline:2px solid var(--ta);outline-offset:1px}',
     '.nt89 .nt-node.tgt{outline:2px solid var(--td);outline-offset:1px}',
     '.nt89 .nt-nh{display:flex;align-items:center;gap:4px;font-size:12px;min-width:0}',
     '.nt89 .nt-nh .ti{font-size:14px;color:var(--ts)}',
-    '.nt89 .ice .nt-nh .ti,.nt89 .nt-ntag{color:var(--td)}',
+    '.nt89 .ice .nt-nh .ti,.nt89 .nt-ntag{color:var(--tw)}',
     '.nt89 .nt-ntag{font-size:11px;font-weight:500}',
     '.nt89 .nt-nl{flex:1;min-width:0;overflow-wrap:anywhere}',
     '.nt89 .nt-nid{font-size:11px;color:var(--tm);font-family:var(--mono)}',
-    '.nt89 .nt-toks{display:flex;flex-wrap:wrap;gap:4px}',
-    '.nt89 .nt-toks .nt-tok{width:28px}',
-    '.nt89 .nt-link{display:block;width:100%;height:14px}',
+    '.nt89 .nt-toks{display:flex;flex-wrap:wrap;align-items:center;gap:5px}',
+    '.nt89 .nt-toks .nt-tok{width:30px}',
+    '.nt89 .nt-toks .nt-item{width:28px;font-size:14px}',
+    '.nt89 .nt-toks>.nt-mk{font-size:16px;color:var(--td)}',
+    '.nt89 .nt-link{display:block;width:100%;height:16px}',
     '.nt89 .nt-link line{stroke:var(--bds);stroke-width:1.5}',
     // 行動パネル
     '.nt89 .nt-panel{border:1px solid var(--bd);border-radius:var(--rad);background:var(--s1);padding:10px;display:flex;flex-direction:column;gap:8px}',
-    '.nt89 .nt-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px}',
-    '.nt89 .nt-actor{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-weight:500}',
-    '.nt89 .nt-sub{font-size:12px;color:var(--ts);font-weight:400}',
-    '.nt89 .nt-chip{display:inline-flex;align-items:center;gap:4px;min-height:32px;padding:5px 12px;border-radius:999px;border:1px solid var(--bd);background:var(--s1);color:var(--tp);font-size:13px;white-space:nowrap}',
+    '.nt89 .nt-top{display:flex;align-items:center;gap:8px}',
+    '.nt89 .nt-actor{flex:1;min-width:0;display:flex;align-items:center;gap:8px}',
+    '.nt89 .nt-an{min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;font-weight:500}',
+    '.nt89 .nt-who{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:6px}',
+    '.nt89 .nt-sub{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--ts);font-weight:400}',
+    '.nt89 .nt-chip{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:2px 12px 2px 2px;border-radius:999px;border:1px solid var(--bd);background:var(--s1);color:var(--tp);font-size:13px;white-space:nowrap}',
     '.nt89 .nt-chip.on{background:var(--bga);border-color:var(--ta);color:var(--ta);font-weight:500}',
-    '.nt89 .nt-seg{display:inline-flex;border:1px solid var(--bd);border-radius:999px;overflow:hidden}',
-    '.nt89 .nt-seg .nt-chip{border:0;border-radius:0}',
-    '.nt89 .nt-note{display:block;width:100%;font:inherit;font-size:16px;color:var(--tp);background:var(--s2);border:1px solid var(--bd);border-radius:6px;padding:6px 9px;outline:none}',
-    '.nt89 .nt-note:focus{border-color:var(--ta)}',
-    '.nt89 .nt-pv{background:var(--s2);border-radius:6px;padding:8px 10px;min-height:38px;overflow-wrap:anywhere}',
-    '.nt89 .nt-hint{font-size:12px;color:var(--tm)}',
-    '.nt89 .nt-det{display:flex;flex-direction:column;gap:1px;margin-top:4px;font-size:12px;color:var(--ts)}',
     '.nt89 .nt-chip.tgt{border-color:var(--td);background:var(--bgd);color:var(--td)}',
-    '.nt89 .nt-items .nt-chip{font-size:12px;min-height:28px;padding:3px 10px}',
-    '.nt89 .nt-sent{font-size:12px;color:var(--tsu)}',
-    '.nt89 .nt-btns{display:flex;justify-content:flex-end;gap:6px}',
-    '.nt89 .nt-btn{display:inline-flex;align-items:center;gap:5px;min-height:34px;padding:6px 14px;border-radius:999px;border:1px solid var(--bd);font-size:13px}',
-    '.nt89 .nt-btn.go{background:var(--ta);border-color:var(--ta);color:var(--s1);font-weight:500}',
+    '.nt89 .nt-slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}',
+    '.nt89 .nt-slot{position:relative;display:flex;flex-direction:column;justify-content:center;gap:2px;min-width:0;min-height:46px;padding:5px 8px;border:1px dashed var(--bds);border-radius:6px;background:var(--s1)}',
+    '.nt89 .nt-slot.set{border-style:solid;background:var(--s2)}',
+    '.nt89 .nt-slot.on{border-style:solid;border-color:var(--ta);background:var(--bga)}',
+    '.nt89 .nt-slot.need{border-style:solid;border-color:var(--tw);background:var(--bgw)}',
+    '.nt89 .nt-sl{display:flex;align-items:center;gap:3px;font-size:11px;color:var(--tm)}',
+    '.nt89 .nt-slot.on .nt-sl,.nt89 .nt-slot.on .nt-sv.ph{color:var(--ta)}',
+    '.nt89 .nt-slot.need .nt-sl,.nt89 .nt-slot.need .nt-sv.ph{color:var(--tw)}',
+    '.nt89 .nt-sv{display:flex;align-items:center;gap:4px;min-width:0;padding-right:16px;font-size:13px;font-weight:500;white-space:nowrap}',
+    '.nt89 .nt-sv .ti{font-size:13px;color:var(--ts)}',
+    '.nt89 .nt-svt{min-width:0;overflow:hidden;text-overflow:ellipsis}',
+    '.nt89 .nt-sv.ph{font-size:12px;font-weight:400;color:var(--tm)}',
+    '.nt89 .nt-sc{flex:none;font-family:var(--mono);font-size:11px;font-weight:400;color:var(--ts)}',
+    '.nt89 .nt-sc.over{color:var(--tw)}',
+    '.nt89 .nt-x{position:absolute;top:2px;right:2px;width:24px;height:24px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:var(--tm);font-size:13px;cursor:pointer}',
+    '.nt89 .nt-info{display:flex;flex-direction:column;gap:5px}',
+    '.nt89 .nt-ir{display:flex;align-items:baseline;gap:8px}',
+    '.nt89 .nt-ir>.nt-k{flex:none;width:3.4em}',
+    '.nt89 .nt-iv{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:12px;color:var(--ts)}',
+    '.nt89 .nt-tag{display:inline-flex;align-items:center;gap:3px;padding:2px 8px 2px 6px;border-radius:999px;background:var(--bg);color:var(--fg);font-size:12px;font-weight:500;white-space:nowrap}',
+    '.nt89 .nt-tag .ti{font-size:13px}',
+    '.nt89 .nt-acts{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:6px}',
+    '.nt89 .nt-act{display:flex;align-items:center;justify-content:center;gap:5px;min-width:0;min-height:38px;padding:5px 8px;border:1px solid var(--bd);border-radius:6px;background:var(--s1);font-size:13px}',
+    '.nt89 .nt-act>span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    '.nt89 .nt-act .ti{font-size:16px;color:var(--ts)}',
+    '.nt89 .nt-act.on{background:var(--bga);border-color:var(--ta);color:var(--ta);font-weight:500}',
+    '.nt89 .nt-act.on .ti{color:var(--ta)}',
+    '.nt89 .nt-pv{border-left:3px solid var(--ta);border-radius:0 6px 6px 0;background:var(--s2);padding:7px 10px;overflow-wrap:anywhere}',
+    '.nt89 .nt-say{font-weight:500}',
+    '.nt89 .nt-hint{font-size:12px;color:var(--tm)}',
+    '.nt89 .nt-more{margin-top:3px;font-size:12px;color:var(--ts)}',
+    '.nt89 .nt-more summary{display:inline-flex;align-items:center;gap:3px;cursor:pointer;list-style:none;font-size:11px;color:var(--tm)}',
+    '.nt89 .nt-more summary::-webkit-details-marker{display:none}',
+    '.nt89 .nt-more[open] summary .ti{transform:rotate(90deg)}',
+    '.nt89 .nt-det{display:flex;flex-direction:column;gap:2px;margin-top:4px}',
+    '.nt89 .nt-sent{margin-top:4px;font-size:12px;color:var(--tsu)}',
+    '.nt89 .nt-send{display:flex;gap:6px}',
+    '.nt89 .nt-note{flex:1;min-width:0;display:block;width:100%;font:inherit;font-size:16px;color:var(--tp);background:var(--s2);border:1px solid var(--bd);border-radius:6px;padding:6px 9px;outline:none}',
+    '.nt89 .nt-note:focus{border-color:var(--ta)}',
+    '.nt89 .nt-btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:40px;padding:6px 14px;border-radius:6px;border:1px solid var(--bd);font-size:13px;white-space:nowrap}',
+    '.nt89 .nt-btn.go{background:var(--ta);border-color:var(--ta);color:var(--s1);font-weight:500;padding:6px 18px}',
+    '.nt89 .nt-btn.sm{min-height:30px;padding:3px 10px;font-size:12px;color:var(--ts)}',
     '.nt89 .nt-btn:disabled{opacity:.4;cursor:default}',
     // ユニット一覧
-    '.nt89 .nt-units{display:flex;flex-direction:column;gap:2px}',
-    '.nt89 .nt-u{display:grid;grid-template-columns:minmax(0,7.5em) minmax(0,1fr) auto;align-items:center;gap:3px 8px;width:100%;padding:6px;border-radius:6px}',
+    '.nt89 .nt-units{display:flex;flex-direction:column;border:1px solid var(--bd);border-radius:var(--rad);background:var(--s1);overflow:hidden}',
+    '.nt89 .nt-u{display:grid;grid-template-columns:26px minmax(0,1fr) minmax(0,1.15fr) 4.4em;align-items:center;gap:3px 8px;width:100%;padding:5px 10px;border-top:1px solid var(--bd)}',
+    '.nt89 .nt-u:first-child{border-top:0}',
+    '.nt89 .nt-u.grp{border-top-color:var(--bds)}',
+    '.nt89 .nt-u.now{background:var(--s2)}',
     '.nt89 .nt-u.tgt{background:var(--bgd)}',
     '.nt89 .nt-u.down{opacity:.5}',
-    '.nt89 .nt-un{display:flex;align-items:center;gap:5px;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}',
-    '.nt89 .nt-un .ti{font-size:12px;color:var(--ta)}',
+    '.nt89 .nt-un{display:flex;align-items:center;gap:4px;min-width:0}',
+    '.nt89 .nt-unn{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}',
+    '.nt89 .nt-un .ti{flex:none;font-size:12px;color:var(--ta)}',
     '.nt89 .nt-hp{display:flex;align-items:center;gap:6px;min-width:0}',
     '.nt89 .nt-bar{flex:1;min-width:30px;height:6px;border-radius:3px;background:var(--bgn);overflow:hidden}',
     '.nt89 .nt-bar>span{display:block;height:100%;border-radius:3px}',
@@ -173,9 +244,13 @@
     '.nt89 .lv-mid{background:var(--tw)}',
     '.nt89 .lv-low{background:var(--td)}',
     '.nt89 .nt-hpn{font-family:var(--mono);font-size:12px;color:var(--ts);white-space:nowrap}',
-    '.nt89 .nt-meta{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--tm);font-family:var(--mono);white-space:nowrap}',
-    '.nt89 .nt-sts{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px}',
+    '.nt89 .nt-meta{display:flex;align-items:center;justify-content:flex-end;gap:6px;font-size:11px;color:var(--tm);font-family:var(--mono);white-space:nowrap}',
+    '.nt89 .nt-sts{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:4px}',
     '.nt89 .nt-st{display:inline-flex;align-items:center;gap:3px;font-size:11px;padding:1px 7px;border-radius:999px;background:var(--bg,var(--bgn));color:var(--fg,var(--ts))}',
+    '.nt89 .nt-items{display:flex;flex-wrap:wrap;align-items:center;gap:6px}',
+    '.nt89 .nt-items .nt-chip{min-height:30px;padding:3px 10px;font-size:12px}',
+    '.nt89 .nt-items .nt-chip .ti{color:var(--tw)}',
+    '.nt89 .nt-items .nt-chip.tgt .ti{color:inherit}',
     // 注意書き
     '.nt89 .nt-warn{background:var(--bgd);color:var(--td);border-radius:6px;padding:7px 9px;font-size:11px;display:flex;flex-direction:column;gap:2px}',
     '.nt89 .nt-fatal{background:var(--bgd);color:var(--td);border-radius:6px;padding:9px 11px;font-size:13px}'
@@ -615,6 +690,92 @@
 
   // ---------------------------------------------------------------- 画面
 
+  // ひとかたまりにつなげて描く地形
+  var MERGE = { '#': 1, '^': 1, '~': 1, ':': 1 };
+
+  // 射線の印。盤の敵のコマの左上と、行動パネルに出す
+  var LOS_ICON = { clear: 'eye', half: 'shield-half', blocked: 'eye-off' };
+
+  // 行動ボタンのアイコン。名前に含まれる語で選ぶ（どれにも当たらなければ文字だけ）
+  var ACT_ICONS = [
+    [/射撃|撃つ|狙撃|狙う/, 'crosshair'],
+    [/格闘|殴|斬|蹴|近接/, 'sword'],
+    [/ハック|侵入|クラック/, 'terminal-2'],
+    [/隠れ|潜伏|隠密|伏せ/, 'eye-off'],
+    [/拾|回収|奪/, 'hand-grab'],
+    [/手当|治療|回復/, 'first-aid-kit'],
+    [/投げ|投擲|グレネード|爆/, 'bomb'],
+    [/解除|解錠/, 'lock-open'],
+    [/切断|離脱|ログアウト/, 'plug-connected-x'],
+    [/逃げ|撤退|走/, 'run'],
+    [/待機|様子見/, 'hourglass'],
+    [/防御|守|かば/, 'shield'],
+    [/話|説得|交渉|威圧|脅/, 'message-circle'],
+    [/調べ|探|スキャン|偵察/, 'search'],
+    [/装填|リロード/, 'refresh'],
+    [/攻撃/, 'bolt'],
+    [/アイテム|道具|使う/, 'backpack']
+  ];
+
+  function actIcon(a) {
+    for (var i = 0; i < ACT_ICONS.length; i++) if (ACT_ICONS[i][0].test(a)) return ACT_ICONS[i][1];
+    return '';
+  }
+
+  // コマの縁は HP の残り。味方と中立は丸、敵は角の丸い四角（色だけに頼らないため）
+  var RING_O = 2 * Math.PI * 16.5;
+  var RING_S = 4 * 15 + 2 * Math.PI * 9;
+
+  function hpRate(u) {
+    if (!u.hp) return 1;
+    if (u.hp.cur <= 0) return 0;
+    return u.hp.max ? Math.max(0, Math.min(1, u.hp.cur / u.hp.max)) : 1;
+  }
+
+  function ringSvg(u, ghost) {
+    var sq = u.team === 'them';
+    var shape = sq ? 'rect x="1.5" y="1.5" width="33" height="33" rx="9"' : 'circle cx="18" cy="18" r="16.5"';
+    var len = sq ? RING_S : RING_O;
+    var r = ghost ? 0 : hpRate(u);
+    var arc = '';
+    if (r > 0) {
+      arc = '<' + shape + ' class="hp"' + (sq ? '' : ' transform="rotate(-90 18 18)"') +
+        (r < 1 ? ' stroke-dasharray="' + (r * len).toFixed(1) + ' ' + len.toFixed(1) + '"' : '') + '/>';
+    }
+    return '<svg class="nt-ring" viewBox="0 0 36 36" aria-hidden="true"><' + shape + ' class="bg"/>' + arc + '</svg>';
+  }
+
+  // 行動順・一覧・操作する人に出す小さなコマ
+  function miniTok(u) {
+    return '<span class="nt-mt c-' + u.color + (u.team === 'them' ? ' them' : '') + (u.down ? ' down' : '') + '" aria-hidden="true">' + esc(u.mark) + '</span>';
+  }
+
+  function unitLabel(u) {
+    var s = u.name;
+    if (u.hp) s += '　HP ' + u.hp.cur + (u.hp.max != null ? '/' + u.hp.max : '');
+    if (u.down) s += '　戦闘不能';
+    if (u.status.length) s += '　' + u.status.join('・');
+    return s;
+  }
+
+  // コマの右下に出す状態の印（知っている状態異常の最初の 1 つ）
+  function statusMark(u) {
+    if (u.down) return ['x', 'danger', '戦闘不能'];
+    for (var i = 0; i < u.status.length; i++) {
+      var k = STATUS[u.status[i]];
+      if (k) return [k[0], k[1], u.status[i]];
+    }
+    return null;
+  }
+
+  function same(m, x, y, c) {
+    return x >= 0 && y >= 0 && x < m.w && y < m.h && m.cells[y][x] === c;
+  }
+
+  function isNote(t) {
+    return !!(t && t.classList && t.classList.contains('nt-note'));
+  }
+
   function Board(el, m) {
     this.el = el;
     this.m = m;
@@ -622,14 +783,21 @@
     var mine = m.units.filter(function (u) { return u.you; });
     this.mine = mine;
     this.actor = now && now.you ? now : (mine[0] || null);
+    this.more = false;
     this.reset();
     var self = this;
     el.onclick = function (e) { self.click(e); };
     el.oninput = function (e) {
-      if (!e.target.classList || !e.target.classList.contains('nt-note')) return;
+      if (!isNote(e.target)) return;
       self.note = e.target.value;
       self.sent = false;
       self.refresh();
+    };
+    // 補足の欄で Enter を押すと送る（かな漢字の変換を確定する Enter は除く）
+    el.onkeydown = function (e) {
+      if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229 || !isNote(e.target)) return;
+      e.preventDefault();
+      self.send();
     };
   }
 
@@ -639,7 +807,7 @@
     this.target = null; // { unit: u } / { item: it } / { place: 'C4' }
     this.act = null;
     this.note = '';
-    this.pick = 'move';
+    this.pick = 'move'; // 'target' のあいだは、マスをタップすると対象になる（1 回だけ）
     this.sent = false;
     var u = this.actor;
     this.walk = u && m.mode === 'grid' && u.pos ? walk(m, u, u.pos) : null;
@@ -655,6 +823,27 @@
   Board.prototype.movePath = function () {
     if (!this.move || !this.walk) return null;
     return pathTo(this.walk, parseCoord(this.move, this.m));
+  };
+
+  // 移動先までにかかる移動力（grid は地形の移動力の合計、net は層の数）
+  Board.prototype.moveCost = function () {
+    var u = this.actor;
+    var m = this.m;
+    if (!this.move || !u) return null;
+    var c;
+    if (m.mode === 'grid') {
+      if (!this.walk) return null;
+      var p = parseCoord(this.move, m);
+      var raw = this.walk.cost[p.y * m.w + p.x];
+      if (raw == null) return { text: '道なし', over: true };
+      c = Math.floor(raw / 1000);
+    } else if (this.reach && this.reach[this.move] != null) {
+      c = this.reach[this.move];
+    } else {
+      return u.move != null ? { text: '範囲外', over: true } : null;
+    }
+    if (u.move == null) return { text: String(c), over: false };
+    return { text: c + '/' + u.move, over: c > u.move };
   };
 
   Board.prototype.targetName = function () {
@@ -708,6 +897,18 @@
     }).join('／');
   };
 
+  // 敵それぞれから操作中の人への射線（移動先を選んでいれば、そこにいるとみなす）
+  Board.prototype.threats = function () {
+    var self = this;
+    var m = this.m;
+    var me = this.actor;
+    var at = me && m.mode === 'grid' ? this.posOf(me) : null;
+    if (!at) return [];
+    return m.units.filter(function (f) { return f.team === 'them' && !f.down && f.pos; }).map(function (f) {
+      return { u: f, s: sight(m, f.pos, at, self.others([f, me])) };
+    });
+  };
+
   // 宣言の 1 行目（「ライム：C4へ移動してチンピラAを射撃」）
   Board.prototype.declaration = function () {
     var u = this.actor;
@@ -757,6 +958,13 @@
     return n ? n.name : key;
   };
 
+  // 画面に出す場所の名前（ICE のノードは「ICE:」を外す。送る文は placeName のまま）
+  Board.prototype.placeLabel = function (key) {
+    if (this.m.mode === 'grid') return key;
+    var n = this.m.nodeById[key];
+    return n ? n.label : key;
+  };
+
   Board.prototype.isTargetUnit = function (u) {
     return !!(this.target && this.target.unit === u);
   };
@@ -774,24 +982,34 @@
     if (!b || !this.el.contains(b) || !this.actor) return;
     var d = b.dataset;
     var m = this.m;
-    if (d.cmd === 'send') { this.send(); return; }
-    if (d.cmd === 'clear') { this.reset(); this.draw(); return; }
+    var c = d.cmd;
+    if (c === 'send') { this.send(); return; }
+    if (c === 'clear') { this.reset(); this.draw(); return; }
     if (d.actor != null) {
       this.actor = m.units[Number(d.actor)];
       this.reset();
       this.draw();
       return;
     }
-    if (d.pick) {
-      this.pick = d.pick;
+    if (c === 'unmove') {
+      this.move = null;
+    } else if (c === 'untarget') {
+      this.target = null;
+      this.pick = 'move';
+    } else if (c === 'unact') {
+      this.act = null;
+    } else if (d.pick) {
+      this.pick = this.pick === d.pick ? 'move' : d.pick;
     } else if (d.act != null) {
       var a = this.acts()[Number(d.act)];
       this.act = this.act === a ? null : a;
     } else if (d.unit != null) {
       this.tapUnit(m.units[Number(d.unit)]);
+      this.pick = 'move';
     } else if (d.item != null) {
       var it = m.items[Number(d.item)];
       this.target = this.isTargetItem(it) ? null : { item: it };
+      this.pick = 'move';
     } else {
       this.tapPlace(d.cell || d.node);
     }
@@ -809,6 +1027,7 @@
     var self = this;
     if (this.pick === 'target') {
       this.target = this.isTargetPlace(key) ? null : { place: key };
+      this.pick = 'move';
       return;
     }
     if (key === this.actor.place) { this.move = null; return; }
@@ -835,6 +1054,8 @@
 
   Board.prototype.draw = function () {
     var m = this.m;
+    this.keepMore();
+    this.prep();
     var h = [];
     h.push('<div class="nt89">');
     h.push(this.headHtml());
@@ -852,43 +1073,120 @@
     this.el.innerHTML = h.join('');
   };
 
-  // 補足の入力中は、プレビューと送信ボタンだけを書き換える（入力欄のフォーカスを奪わない）
+  // 「GM に添える行」を開いていたら、描き直しても開いたままにする
+  Board.prototype.keepMore = function () {
+    var d = this.el.querySelector('.nt-more');
+    if (d) this.more = d.open;
+  };
+
+  // 描くたびに 1 回だけ数える（マスごとに数え直さない）
+  Board.prototype.prep = function () {
+    var self = this;
+    var m = this.m;
+    var grid = m.mode === 'grid';
+    this.sightNow = grid ? this.ownSight() : null;
+    this.fromCells = {};
+    this.losOf = {};
+    this.iconAt = {};
+    if (!grid) return;
+    m.units.forEach(function (u) { if (u.from) self.fromCells[coord(u.from[0].x, u.from[0].y)] = true; });
+    this.placeIcons();
+    var a = this.actor ? this.posOf(this.actor) : null;
+    if (!a) return;
+    m.units.forEach(function (u) {
+      if (u.team === 'them' && !u.down && u.pos) self.losOf[u.i] = sight(m, a, u.pos, self.others([self.actor, u])).kind;
+    });
+  };
+
+  // 地形の印は、つながったかたまりごとに 1 つだけ。人も物もいないマスのうち、いちばん上の右端に出す
+  // （コマと重ならないように。扉のようにつながらない地形は、空いているマスごとに出す）
+  Board.prototype.placeIcons = function () {
+    var m = this.m;
+    var busy = {};
+    var seen = {};
+    m.units.forEach(function (u) { if (u.pos) busy[u.place] = true; });
+    m.items.forEach(function (it) { if (it.pos) busy[it.place] = true; });
+    if (this.move) busy[this.move] = true;
+    for (var y = 0; y < m.h; y++) {
+      for (var x = 0; x < m.w; x++) {
+        var ch = m.cells[y][x];
+        var key = coord(x, y);
+        if (!TERRAIN[ch].icon || !TERRAIN[ch].walk || seen[key]) continue;
+        if (!MERGE[ch]) {
+          if (!busy[key]) this.iconAt[key] = true;
+          continue;
+        }
+        var best = null;
+        var stack = [[x, y]];
+        seen[key] = true;
+        while (stack.length) {
+          var p = stack.pop();
+          var k = coord(p[0], p[1]);
+          if (!busy[k] && (!best || p[1] < best[1] || (p[1] === best[1] && p[0] > best[0]))) best = p;
+          [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (d) {
+            var nx = p[0] + d[0];
+            var ny = p[1] + d[1];
+            if (same(m, nx, ny, ch) && !seen[coord(nx, ny)]) {
+              seen[coord(nx, ny)] = true;
+              stack.push([nx, ny]);
+            }
+          });
+        }
+        if (best) this.iconAt[coord(best[0], best[1])] = true;
+      }
+    }
+  };
+
+  // 補足の入力中は、プレビューとボタンだけを書き換える（入力欄のフォーカスを奪わない）
   Board.prototype.refresh = function () {
+    this.keepMore();
     var pv = this.el.querySelector('.nt-pv');
     if (pv) pv.innerHTML = this.previewHtml();
     var go = this.el.querySelector('[data-cmd="send"]');
-    if (go) go.disabled = !this.canSend();
+    if (go) {
+      go.disabled = !this.canSend();
+      go.innerHTML = this.sendLabel();
+    }
+    var cl = this.el.querySelector('[data-cmd="clear"]');
+    if (cl) cl.disabled = !this.dirty();
+  };
+
+  Board.prototype.dirty = function () {
+    return !!(this.move || this.target || this.act || this.note.trim() || this.pick !== 'move');
   };
 
   Board.prototype.headHtml = function () {
     var m = this.m;
-    var now = m.now ? m.byName[m.now] : null;
     return '<div class="nt-head"><i class="ti ti-' + (m.mode === 'net' ? 'network' : 'swords') + '"></i>' +
       '<span class="nt-title">' + (m.mode === 'net' ? 'NET　' : '') + esc(m.title) + '</span>' +
-      (now && now.you ? '<span class="nt-badge">' + esc(now.name) + 'の手番</span>' : '') +
       (m.round ? '<span class="nt-round">R' + esc(m.round) + '</span>' : '') + '</div>';
   };
 
+  // 行動順は小さなコマで並べ、いまの人だけ名前を出す。タップすると対象になる
   Board.prototype.orderHtml = function () {
     var m = this.m;
     if (!m.order.length) return '';
     var parts = m.order.map(function (n, k) {
       var u = m.byName[n];
       var now = n === m.now;
-      return (k ? '<span class="nt-sep">›</span>' : '') +
-        '<span class="nt-oc' + (now ? ' now' : '') + (u && u.down ? ' down' : '') + (u ? ' c-' + u.color : '') + '">' +
-        (now ? '<i class="ti ti-player-play"></i>' : '<span class="nt-dot"></span>') + esc(n) + '</span>';
+      var sep = k ? '<i class="ti ti-chevron-right nt-sep"></i>' : '';
+      if (!u) return sep + '<span class="nt-oc">' + esc(n) + '</span>';
+      return sep + '<button type="button" class="nt-oc' + (now ? ' now c-' + u.color : '') + (u.down ? ' down' : '') +
+        '" data-unit="' + u.i + '" title="' + esc(unitLabel(u)) + '"' + (now ? '' : ' aria-label="' + esc(u.name) + '"') + '>' +
+        miniTok(u) + (now ? esc(u.name) : '') + '</button>';
     });
     return '<div class="nt-order"><span class="nt-k">行動順</span>' + parts.join('') + '</div>';
   };
 
   Board.prototype.tokHtml = function (u, ghost) {
-    var cls = 'nt-tok c-' + u.color;
-    if (ghost) return '<span class="' + cls + ' ghost">' + esc(u.mark) + '</span>';
+    var cls = 'nt-tok c-' + u.color + (u.team === 'them' ? ' them' : '');
+    var inner = ringSvg(u, ghost) + '<span class="nt-tm">' + esc(u.mark) + '</span>';
+    if (ghost) return '<span class="' + cls + ' ghost" aria-hidden="true">' + inner + '</span>';
     if (u === this.actor) cls += ' me';
     if (this.isTargetUnit(u)) cls += ' tgt';
     if (u.down) cls += ' down';
-    return '<button type="button" class="' + cls + '" data-unit="' + u.i + '" title="' + esc(u.name) + '" aria-label="' + esc(u.name) + '">' + esc(u.mark) + '</button>';
+    var label = esc(unitLabel(u));
+    return '<button type="button" class="' + cls + '" data-unit="' + u.i + '" title="' + label + '" aria-label="' + label + '">' + inner + '</button>';
   };
 
   Board.prototype.unitsAt = function (key) {
@@ -898,14 +1196,10 @@
   Board.prototype.gridHtml = function () {
     var m = this.m;
     var h = [];
-    // 描くたびに 1 回だけ数える（マスごとに数え直さない）
-    this.sightNow = this.ownSight();
-    this.fromCells = {};
-    var self = this;
-    m.units.forEach(function (u) { if (u.from) self.fromCells[coord(u.from[0].x, u.from[0].y)] = true; });
-    // 座標の目盛りは出さない（盤を広く取るため）。座標は送る文とタップしたマスの title に出る
+    // 座標の目盛りは出さない（盤を広く取るため）。座標は送る文とマスの title に出る。
+    // マスの縦横はそろえるので、盤の縦横比を決めて行と列を 1fr で割る（つながった地形がすき間へはみ出せるように）
     h.push('<div class="nt-gwrap" style="max-width:' + (m.w * 56) + 'px">');
-    h.push('<div class="nt-grid" style="grid-template-columns:repeat(' + m.w + ',minmax(0,1fr))">');
+    h.push('<div class="nt-grid" style="grid-template-columns:repeat(' + m.w + ',minmax(0,1fr));grid-template-rows:repeat(' + m.h + ',minmax(0,1fr));aspect-ratio:' + m.w + '/' + m.h + '">');
     for (var y = 0; y < m.h; y++) {
       for (var x = 0; x < m.w; x++) h.push(this.cellHtml(x, y));
     }
@@ -922,7 +1216,7 @@
     return pathTo(walk(this.m, null, u.from[0]), u.pos) || [u.from[0], u.pos];
   };
 
-  // 盤の上に重ねる線: 前のターンの跡・宣言中の移動の経路・射線
+  // 盤の上に重ねる線: 前のターンの跡・宣言中の移動の経路・射線（コマの下に描く）
   Board.prototype.overlaySvg = function () {
     var m = this.m;
     var self = this;
@@ -959,40 +1253,65 @@
     var m = this.m;
     var self = this;
     var key = coord(x, y);
-    var t = TERRAIN[m.cells[y][x]];
+    var ch = m.cells[y][x];
+    var t = TERRAIN[ch];
     var us = this.unitsAt(key);
     var its = this.itemsAt(key);
-    var ghost = this.actor && this.move === key;
+    var ghost = !!(this.actor && this.move === key);
     var n = us.length + (ghost ? 1 : 0);
     var s = this.sightNow;
+    var steps = this.reach ? this.reach[key] : null;
     var cls = 'nt-cell t-' + t.cls;
+    if (MERGE[ch]) {
+      if (same(m, x, y - 1, ch)) cls += ' mn';
+      if (same(m, x + 1, y, ch)) cls += ' me';
+      if (same(m, x, y + 1, ch)) cls += ' ms';
+      if (same(m, x - 1, y, ch)) cls += ' mw';
+    }
     if ((n || its.length) > 1) cls += ' multi';
-    if (this.reach && this.reach[key] != null) cls += ' reach';
+    if (steps != null) cls += ' reach' + (n || its.length ? '' : ' empty');
     if (this.move === key) cls += ' sel';
     if (this.isTargetPlace(key)) cls += ' tgt';
     if (this.fromCells[key] && !n) cls += ' from';
     if (s && s.hits.indexOf(key) >= 0) cls += ' hit' + (s.kind === 'blocked' ? ' blk' : '');
     var inner = '';
-    if (t.icon) inner += '<i class="ti ti-' + t.icon + ' nt-ti' + (t.walk ? ' corner' : '') + '"></i>';
-    // 人がいるマスの物は隅の小さな印だけ（下の一覧からタップできる）
-    if (n) inner += its.length ? '<i class="ti ti-' + esc(its[0].icon) + ' nt-icorner"></i>' : '';
-    else inner += its.map(function (it) { return self.itemHtml(it); }).join('');
+    // 地形の印。半遮蔽はマスの中の箱、つながる地形はかたまりの右上の角にだけ
+    if (t.icon && !t.walk) inner += '<span class="nt-blk"><i class="ti ti-' + t.icon + '"></i></span>';
+    else if (t.icon && this.iconAt[key]) inner += '<i class="ti ti-' + t.icon + ' nt-ti corner"></i>';
+    // 人がいるマスの物は左下の小さな印だけ（下の一覧からタップできる）
+    if (n && its.length) inner += '<span class="nt-cb bl c-warning" title="' + esc(its.map(function (it) { return it.name; }).join('、')) + '"><i class="ti ti-' + esc(its[0].icon) + '"></i></span>';
+    else if (!n) inner += its.map(function (it) { return self.itemHtml(it); }).join('');
     inner += us.map(function (u) { return self.tokHtml(u); }).join('');
     if (ghost) inner += this.tokHtml(this.actor, true);
-    if (this.isTargetPlace(key) && !n && !its.length) inner += '<i class="ti ti-crosshair nt-mk"></i>';
-    return '<div class="' + cls + '" data-cell="' + key + '" title="' + key + ' ' + t.name + '">' + inner + '</div>';
+    var lone = us.length === 1 && !ghost ? us[0] : null;
+    if (lone) {
+      var los = this.losOf[lone.i];
+      if (los) inner += '<span class="nt-cb tl los-' + los + '" title="' + esc(this.actor.name + 'からの射線：' + SIGHT_NAME[los]) + '"><i class="ti ti-' + LOS_ICON[los] + '"></i></span>';
+      var sm = statusMark(lone);
+      if (sm) inner += '<span class="nt-cb br c-' + sm[1] + '" title="' + esc(sm[2]) + '"><i class="ti ti-' + sm[0] + '"></i></span>';
+    }
+    if (this.isTargetPlace(key) && !n && !its.length && (t.walk || ch === '#')) inner += '<i class="ti ti-crosshair nt-mk"></i>';
+    var tip = key + ' ' + t.name + (steps != null ? '（移動 ' + steps + '）' : '');
+    return '<div class="' + cls + '" data-cell="' + key + '" title="' + esc(tip) + '">' + inner + '</div>';
   };
 
   Board.prototype.legendHtml = function () {
     var m = this.m;
     var used = {};
     m.cells.forEach(function (r) { r.forEach(function (c) { used[c] = true; }); });
-    var items = Object.keys(TERRAIN).filter(function (c) { return c !== '.' && used[c]; }).map(function (c) {
+    var out = Object.keys(TERRAIN).filter(function (c) { return c !== '.' && used[c]; }).map(function (c) {
       var t = TERRAIN[c];
-      return '<span class="nt-lg"><span class="nt-sw t-' + t.cls + '">' + (t.icon ? '<i class="ti ti-' + t.icon + ' nt-ti"></i>' : '') + '</span>' + t.name + '</span>';
+      var sw = c === 'h' ? '<span class="nt-sw sw-cover"></span>' :
+        '<span class="nt-sw t-' + t.cls + '">' + (t.icon ? '<i class="ti ti-' + t.icon + ' nt-ti"></i>' : '') + '</span>';
+      return '<span class="nt-lg">' + sw + t.name + '</span>';
     });
-    if (this.reach) items.push('<span class="nt-lg"><span class="nt-sw" style="background:var(--bga)"></span>移動できる範囲</span>');
-    return items.length ? '<div class="nt-legend">' + items.join('') + '</div>' : '';
+    if (this.reach) out.push('<span class="nt-lg"><span class="nt-sw sw-reach"></span>移動できる範囲</span>');
+    if (Object.keys(this.losOf).length) {
+      out.push('<span class="nt-lg">' + esc(this.actor.name) + 'から：' + ['clear', 'half', 'blocked'].map(function (k) {
+        return '<i class="ti ti-' + LOS_ICON[k] + ' los-' + k + '"></i>' + SIGHT_NAME[k];
+      }).join(' ') + '</span>');
+    }
+    return out.length ? '<div class="nt-legend">' + out.join('') + '</div>' : '';
   };
 
   Board.prototype.netHtml = function () {
@@ -1019,7 +1338,7 @@
     var toks = this.unitsAt(n.id).map(function (u) { return self.tokHtml(u); }).join('') +
       this.itemsAt(n.id).map(function (it) { return self.itemHtml(it); }).join('');
     if (this.actor && this.move === n.id) toks += this.tokHtml(this.actor, true);
-    if (this.isTargetPlace(n.id)) toks += '<i class="ti ti-crosshair nt-mk" style="color:var(--td);font-size:15px"></i>';
+    if (this.isTargetPlace(n.id)) toks += '<i class="ti ti-crosshair nt-mk"></i>';
     return '<div class="' + cls + '" data-node="' + n.id + '">' +
       '<div class="nt-nh"><i class="ti ti-' + icon + '"></i>' + (n.ice ? '<span class="nt-ntag">ICE</span>' : '') +
       '<span class="nt-nl">' + esc(n.label) + '</span><span class="nt-nid">' + n.id + '</span></div>' +
@@ -1031,12 +1350,12 @@
     var xs = [];
     var lines = [];
     var i;
-    for (i = 0; i < a; i++) { xs.push((i + 0.5) / a * 100); lines.push([xs[xs.length - 1], 0, xs[xs.length - 1], 7]); }
-    for (i = 0; i < b; i++) { xs.push((i + 0.5) / b * 100); lines.push([xs[xs.length - 1], 7, xs[xs.length - 1], 14]); }
+    for (i = 0; i < a; i++) { xs.push((i + 0.5) / a * 100); lines.push([xs[xs.length - 1], 0, xs[xs.length - 1], 8]); }
+    for (i = 0; i < b; i++) { xs.push((i + 0.5) / b * 100); lines.push([xs[xs.length - 1], 8, xs[xs.length - 1], 16]); }
     var lo = Math.min.apply(null, xs);
     var hi = Math.max.apply(null, xs);
-    if (hi > lo) lines.push([lo, 7, hi, 7]);
-    return '<svg class="nt-link" viewBox="0 0 100 14" preserveAspectRatio="none" aria-hidden="true">' + lines.map(function (l) {
+    if (hi > lo) lines.push([lo, 8, hi, 8]);
+    return '<svg class="nt-link" viewBox="0 0 100 16" preserveAspectRatio="none" aria-hidden="true">' + lines.map(function (l) {
       return '<line x1="' + l[0] + '" y1="' + l[1] + '" x2="' + l[2] + '" y2="' + l[3] + '" vector-effect="non-scaling-stroke"/>';
     }).join('') + '</svg>';
   }
@@ -1050,25 +1369,95 @@
     return !!this.declaration() && !this.sent && !this.needAct();
   };
 
+  Board.prototype.sendLabel = function () {
+    return this.sent ? '<i class="ti ti-check"></i>送信済み' : '<i class="ti ti-send"></i>送信';
+  };
+
   Board.prototype.previewHtml = function () {
     var d = this.declaration();
-    var h = '';
+    var h;
     if (this.needAct()) {
       h = '<span class="nt-hint">行動を選んでください（対象：' + esc(this.targetName()) + '）</span>';
     } else if (d) {
-      h = esc(d);
-    } else {
-      h = '<span class="nt-hint">' + (this.m.mode === 'grid' ? 'マス' : 'ノード') + 'をタップで移動先、相手や物をタップで対象。行動を選んで送信</span>';
-    }
-    if (d || this.target || this.move) {
+      h = '<div class="nt-say">' + esc(d) + '</div>';
       var det = this.details();
-      if (det.length) h += '<div class="nt-det">' + det.map(function (l) { return '<span>' + esc(l) + '</span>'; }).join('') + '</div>';
+      if (det.length) {
+        h += '<details class="nt-more"' + (this.more ? ' open' : '') + '><summary><i class="ti ti-chevron-right"></i>GM に添える行（' + det.length + '）</summary>' +
+          '<div class="nt-det">' + det.map(function (l) { return '<span>' + esc(l) + '</span>'; }).join('') + '</div></details>';
+      }
+    } else {
+      h = '<span class="nt-hint">' + (this.m.mode === 'grid' ? 'マス' : 'ノード') + 'や相手をタップして選ぶと、送る文がここに出ます</span>';
     }
-    if (this.move && this.reach && this.reach[this.move] == null) {
-      h += '<div class="nt-hint"><i class="ti ti-alert-circle"></i> 移動力の外です（判定は GM）</div>';
-    }
-    if (this.sent) h += '<div class="nt-sent"><i class="ti ti-check"></i> 送信しました</div>';
+    if (this.sent) h += '<div class="nt-sent"><i class="ti ti-check"></i> チャットに送りました</div>';
     return h;
+  };
+
+  // 移動・対象・行動の 3 つの枠。選んだものと、消すための × が出る
+  Board.prototype.slotsHtml = function () {
+    var m = this.m;
+    var grid = m.mode === 'grid';
+    var x = function (cmd, what) {
+      return '<span class="nt-x" data-cmd="' + cmd + '" role="button" aria-label="' + what + 'を消す"><i class="ti ti-x"></i></span>';
+    };
+    var ph = function (s) { return '<span class="nt-sv ph">' + s + '</span>'; };
+    var tapCell = grid ? 'マスをタップ' : 'ノードをタップ';
+    var mv = ph(tapCell);
+    if (this.move) {
+      var cost = this.moveCost();
+      mv = '<span class="nt-sv"><span class="nt-svt">' + esc(this.placeLabel(this.move)) + '</span>' +
+        (cost ? '<span class="nt-sc' + (cost.over ? ' over' : '') + '">' + esc(cost.text) + '</span>' : '') + '</span>' + x('unmove', '移動先');
+    }
+    var t = this.target;
+    var tg;
+    if (t) {
+      var lead = t.unit ? '<span class="nt-dot c-' + t.unit.color + '"></span>' : '<i class="ti ti-' + (t.item ? esc(t.item.icon) : 'crosshair') + '"></i>';
+      tg = '<span class="nt-sv">' + lead + '<span class="nt-svt">' + esc(this.targetName()) + '</span></span>' + x('untarget', '対象');
+    } else {
+      tg = ph(this.pick === 'target' ? tapCell : '相手・物をタップ');
+    }
+    var need = this.needAct();
+    var ac = this.act ? '<span class="nt-sv"><span class="nt-svt">' + esc(this.act) + '</span></span>' + x('unact', '行動') : ph(need ? '選んでください' : '下から選ぶ');
+    var onT = this.pick === 'target';
+    return '<div class="nt-slots">' +
+      '<button type="button" class="nt-slot' + (this.move ? ' set' : '') + '" data-pick="move"><span class="nt-sl"><i class="ti ti-map-pin"></i>移動</span>' + mv + '</button>' +
+      '<button type="button" class="nt-slot' + (t ? ' set' : '') + (onT ? ' on' : '') + '" data-pick="target" aria-pressed="' + onT + '" title="押してからマスをタップすると、そのマスが対象になる"><span class="nt-sl"><i class="ti ti-crosshair"></i>対象</span>' + tg + '</button>' +
+      '<div class="nt-slot' + (this.act ? ' set' : '') + (need ? ' need' : '') + '"><span class="nt-sl"><i class="ti ti-bolt"></i>行動</span>' + ac + '</div>' +
+      '</div>';
+  };
+
+  // 射線と経路の注意。宣言どおりに動いたあとの位置で数える（grid だけ）
+  Board.prototype.infoHtml = function () {
+    var m = this.m;
+    var me = this.actor;
+    if (m.mode !== 'grid' || !me) return '';
+    var rows = [];
+    var path = this.movePath();
+    var warn = [];
+    if (this.move && this.walk && !path) {
+      warn.push('歩いてはたどり着けない');
+    } else {
+      if (path && path.slice(1).some(function (p) { return m.cells[p.y][p.x] === '~'; })) warn.push('危険地帯を通る');
+      if (this.move && this.reach && this.reach[this.move] == null) warn.push('移動力の外（判定は GM）');
+    }
+    if (warn.length) rows.push(['経路', '<span class="nt-tag c-warning"><i class="ti ti-alert-triangle"></i>' + esc(warn.join('・')) + '</span>']);
+    var s = this.sightNow;
+    if (s) {
+      var col = { clear: 'success', half: 'warning', blocked: 'danger' }[s.kind];
+      var why = s.why.join('、') + (s.kind === 'blocked' ? '' : (s.why.length ? '・' : '') + '距離' + s.dist);
+      rows.push(['射線', '<span class="nt-tag c-' + col + '"><i class="ti ti-' + LOS_ICON[s.kind] + '"></i>' + SIGHT_NAME[s.kind] + '</span><span>' + esc(why) + '</span>']);
+    }
+    var th = this.threats();
+    if (th.length) {
+      var risk = { clear: 'danger', half: 'warning', blocked: 'neutral' };
+      rows.push(['敵から', th.map(function (o) {
+        return '<span class="nt-tag c-' + risk[o.s.kind] + '" title="' + esc(o.u.name + '→' + me.name + '：' + sightText(o.s, true)) + '">' +
+          '<i class="ti ti-' + LOS_ICON[o.s.kind] + '"></i>' + esc(o.u.name) + '</span>';
+      }).join('')]);
+    }
+    if (!rows.length) return '';
+    return '<div class="nt-info">' + rows.map(function (r) {
+      return '<div class="nt-ir"><span class="nt-k">' + r[0] + '</span><span class="nt-iv">' + r[1] + '</span></div>';
+    }).join('') + '</div>';
   };
 
   Board.prototype.panelHtml = function () {
@@ -1077,38 +1466,46 @@
     var self = this;
     var m = this.m;
     var h = ['<div class="nt-panel">'];
-    if (this.mine.length > 1) {
-      h.push('<div class="nt-row"><span class="nt-k">操作</span>' + this.mine.map(function (o) {
-        return '<button type="button" class="nt-chip' + (o === u ? ' on' : '') + '" data-actor="' + o.i + '">' + esc(o.name) + '</button>';
-      }).join('') + '</div>');
-    }
     var sub = [];
-    if (u.place) sub.push(m.mode === 'grid' ? u.place : this.placeName(u.place));
+    if (u.place) sub.push(this.placeLabel(u.place));
     if (u.move != null) sub.push('移動 ' + u.move);
-    h.push('<div class="nt-actor c-' + u.color + '"><span class="nt-dot"></span>' + esc(u.name) +
-      (sub.length ? '<span class="nt-sub">' + esc(sub.join(' ・ ')) + '</span>' : '') +
-      (m.now === u.name ? '<span class="nt-badge">手番</span>' : '') + '</div>');
-    h.push('<div class="nt-row"><span class="nt-k">タップで</span><span class="nt-seg">' +
-      '<button type="button" class="nt-chip' + (this.pick === 'move' ? ' on' : '') + '" data-pick="move"><i class="ti ti-map-pin"></i>移動先</button>' +
-      '<button type="button" class="nt-chip' + (this.pick === 'target' ? ' on' : '') + '" data-pick="target"><i class="ti ti-crosshair"></i>対象</button>' +
-      '</span></div>');
-    h.push('<div class="nt-row">' + this.acts().map(function (a, k) {
-      return '<button type="button" class="nt-chip' + (self.act === a ? ' on' : '') + '" data-act="' + k + '">' + esc(a) + '</button>';
+    var subHtml = '<span class="nt-sub">' + esc(sub.join('・')) + (m.now === u.name ? '<span class="nt-badge">手番</span>' : '') + '</span>';
+    var clear = '<button type="button" class="nt-btn sm" data-cmd="clear"' + (this.dirty() ? '' : ' disabled') + '><i class="ti ti-arrow-back-up"></i>取り消し</button>';
+    if (this.mine.length > 1) {
+      h.push('<div class="nt-top"><div class="nt-who">' + this.mine.map(function (o) {
+        return '<button type="button" class="nt-chip' + (o === u ? ' on' : '') + '" data-actor="' + o.i + '" aria-pressed="' + (o === u) + '">' + miniTok(o) + esc(o.name) + '</button>';
+      }).join('') + '</div>' + clear + '</div>');
+      h.push(subHtml);
+    } else {
+      h.push('<div class="nt-top"><div class="nt-actor">' + miniTok(u) + '<span class="nt-an"><span>' + esc(u.name) + '</span>' + subHtml + '</span></div>' + clear + '</div>');
+    }
+    h.push(this.slotsHtml());
+    h.push(this.infoHtml());
+    h.push('<div class="nt-acts">' + this.acts().map(function (a, k) {
+      var ic = actIcon(a);
+      var on = self.act === a;
+      return '<button type="button" class="nt-act' + (on ? ' on' : '') + '" data-act="' + k + '" aria-pressed="' + on + '">' +
+        (ic ? '<i class="ti ti-' + ic + '"></i>' : '') + '<span>' + esc(a) + '</span></button>';
     }).join('') + '</div>');
-    h.push('<input class="nt-note" type="text" placeholder="補足（任意）　例：頭を狙う" value="' + esc(this.note) + '">');
     h.push('<div class="nt-pv">' + this.previewHtml() + '</div>');
-    h.push('<div class="nt-btns"><button type="button" class="nt-btn" data-cmd="clear"><i class="ti ti-arrow-back-up"></i>取り消し</button>' +
-      '<button type="button" class="nt-btn go" data-cmd="send"' + (this.canSend() ? '' : ' disabled') + '><i class="ti ti-send"></i>送信</button></div>');
+    h.push('<div class="nt-send"><input class="nt-note" type="text" placeholder="補足（任意）例：頭を狙う" aria-label="補足" value="' + esc(this.note) + '">' +
+      '<button type="button" class="nt-btn go" data-cmd="send"' + (this.canSend() ? '' : ' disabled') + '>' + this.sendLabel() + '</button></div>');
     h.push('</div>');
     return h.join('');
   };
 
+  // ユニット一覧。味方・敵・中立の順にまとめる（同じ陣営の中は JSON の順）
   Board.prototype.unitsHtml = function () {
     var self = this;
     var m = this.m;
     if (!m.units.length) return '';
-    return '<div class="nt-units">' + m.units.map(function (u) {
-      var cls = 'nt-u c-' + u.color + (u.down ? ' down' : '') + (self.isTargetUnit(u) ? ' tgt' : '');
+    var rank = { us: 0, them: 1, npc: 2 };
+    var sorted = m.units.slice().sort(function (a, b) { return rank[a.team] - rank[b.team] || a.i - b.i; });
+    var last = null;
+    return '<div class="nt-units">' + sorted.map(function (u) {
+      var now = m.now === u.name;
+      var cls = 'nt-u' + (u.down ? ' down' : '') + (now ? ' now' : '') + (self.isTargetUnit(u) ? ' tgt' : '') + (last && last !== u.team ? ' grp' : '');
+      last = u.team;
       var hp = '<span class="nt-hp"><span class="nt-hpn">—</span></span>';
       if (u.hp) {
         var bar = '';
@@ -1120,7 +1517,7 @@
       }
       var meta = [];
       if (u.place) meta.push('<span>' + esc(u.place) + '</span>');
-      if (u.armor != null) meta.push('<span><i class="ti ti-shield"></i> ' + u.armor + '</span>');
+      if (u.armor != null) meta.push('<span title="装甲"><i class="ti ti-shield"></i> ' + u.armor + '</span>');
       var st = u.status.slice();
       if (u.down && st.indexOf('戦闘不能') < 0) st.unshift('戦闘不能');
       var sts = st.length ? '<span class="nt-sts">' + st.map(function (s) {
@@ -1128,8 +1525,9 @@
         if (s === '戦闘不能') k = ['x', 'danger'];
         return '<span class="nt-st' + (k ? ' c-' + k[1] : '') + '">' + (k ? '<i class="ti ti-' + k[0] + '"></i>' : '') + esc(s) + '</span>';
       }).join('') + '</span>' : '';
-      return '<button type="button" class="' + cls + '" data-unit="' + u.i + '">' +
-        '<span class="nt-un"><span class="nt-dot"></span>' + esc(u.name) + (u.you ? '<i class="ti ti-user"></i>' : '') + '</span>' +
+      var flags = (u.you ? '<i class="ti ti-user" title="操作できる"></i>' : '') + (now ? '<i class="ti ti-player-play" title="手番"></i>' : '');
+      return '<button type="button" class="' + cls + '" data-unit="' + u.i + '" title="' + esc(unitLabel(u)) + '">' + miniTok(u) +
+        '<span class="nt-un"><span class="nt-unn">' + esc(u.name) + '</span>' + flags + '</span>' +
         hp + '<span class="nt-meta">' + meta.join('') + '</span>' + sts + '</button>';
     }).join('') + '</div>';
   };
@@ -1138,7 +1536,7 @@
     var self = this;
     var m = this.m;
     if (!m.items.length) return '';
-    return '<div class="nt-row nt-items"><span class="nt-k">アイテム</span>' + m.items.map(function (it) {
+    return '<div class="nt-items"><span class="nt-k">アイテム</span>' + m.items.map(function (it) {
       return '<button type="button" class="nt-chip' + (self.isTargetItem(it) ? ' tgt' : '') + '" data-item="' + it.i + '">' +
         '<i class="ti ti-' + esc(it.icon) + '"></i>' + esc(it.name) +
         (it.place ? '<span class="nt-sub">' + esc(m.mode === 'grid' ? it.place : self.placeName(it.place)) + '</span>' : '') + '</button>';
@@ -1169,6 +1567,7 @@
     } catch (e) {
       el.onclick = null;
       el.oninput = null;
+      el.onkeydown = null;
       el.innerHTML = '<div class="nt89"><div class="nt-fatal"><i class="ti ti-alert-triangle"></i> 盤面データを読めません：' + esc(e.message) + '</div></div>';
       return null;
     }
