@@ -1,20 +1,47 @@
-/*! NT89 battle board v1.2.0 | ネオ東京2089 戦闘盤面 | MIT License */
+/*! NT89 battle board v1.3.0 | ネオ東京2089 戦闘盤面 | MIT License */
 (function (root) {
   'use strict';
 
-  var VERSION = '1.2.0';
+  var VERSION = '1.3.0';
   var MAX_SIDE = 10;
   var LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
-  // 地形の記号。walk = 入るのにかかる移動力（0 は通れない）
+  // 地形の記号。walk = 入るのにかかる移動力（0 は通れない）、sight = 射線（clear 通る / cover 半遮蔽 / block 遮る）、
+  // high = 高所（高所から撃つと半遮蔽が効かない）、warn = 経路がここを通るときに添える注意。
+  // GM は盤面 JSON の rules.terrain で、記号ごとに上書きしたり新しい記号を足したりできる
   var TERRAIN = {
-    '.': { name: '床', cls: 'floor', walk: 1 },
-    '#': { name: '壁', cls: 'wall', walk: 0 },
-    'h': { name: '半遮蔽', cls: 'cover', walk: 0, icon: 'barrier-block' },
-    '^': { name: '高所', cls: 'high', walk: 1, icon: 'triangle' },
-    '~': { name: '危険', cls: 'hazard', walk: 1, icon: 'alert-triangle' },
-    ':': { name: '悪路', cls: 'rough', walk: 2, icon: 'dots' },
-    '+': { name: '扉', cls: 'door', walk: 1, icon: 'door' }
+    '.': { name: '床', cls: 'floor', walk: 1, sight: 'clear' },
+    '#': { name: '壁', cls: 'wall', walk: 0, sight: 'block' },
+    'h': { name: '半遮蔽', thing: '遮蔽物', cls: 'cover', walk: 0, sight: 'cover', icon: 'barrier-block' },
+    '^': { name: '高所', cls: 'high', walk: 1, sight: 'clear', high: true, icon: 'triangle' },
+    '~': { name: '危険', cls: 'hazard', walk: 1, sight: 'clear', warn: '危険地帯を通る', icon: 'alert-triangle' },
+    ':': { name: '悪路', cls: 'rough', walk: 2, sight: 'clear', icon: 'dots' },
+    '+': { name: '扉', cls: 'door', walk: 1, sight: 'clear', icon: 'door' }
+  };
+
+  // 地形の見た目（rules.terrain の look に書ける名前）。つながる見た目はひとかたまりに描く
+  var LOOKS = { floor: '床', wall: '壁', cover: '半遮蔽', high: '高所', hazard: '危険', rough: '悪路', door: '扉' };
+  var MERGE_LOOK = { wall: 1, high: 1, hazard: 1, rough: 1 };
+  var SIGHT_WORDS = { clear: 'clear', cover: 'cover', block: 'block', '通る': 'clear', '半遮蔽': 'cover', '遮る': 'block', '遮られる': 'block' };
+
+  // ネットのノードの種類。文字列のノードは「関門:外周パス」のように頭に付けて選ぶ。
+  // holds = 閉じているあいだ（open が無いあいだ）その先の層へ進めない。GM は rules.kinds で上書き・追加できる
+  var KINDS = {
+    '関門': { icon: 'lock', openIcon: 'lock-open', color: 'neutral', holds: true },
+    'データ': { icon: 'file-database', color: 'accent' },
+    '制御': { icon: 'adjustments-horizontal', color: 'accent' }
+  };
+  var KIND_ALIAS = { gate: '関門', password: '関門', 'パス': '関門', 'パスワード': '関門', file: 'データ', data: 'データ', 'ファイル': 'データ', control: '制御', ctrl: '制御' };
+  var COLORS = { accent: 1, success: 1, warning: 1, danger: 1, neutral: 1 };
+
+  // 盤の決まり。GM は rules に同じ名前で書けば上書きできる
+  var RULES = {
+    cover: 'adjacent',     // 半遮蔽が効く場所。adjacent = 撃たれる側の隣だけ / line = 射線上のどこでも
+    unitsCover: true,      // 射線上の人を半遮蔽にする
+    highOverCover: true,   // 高所から高所でない相手を撃つと半遮蔽が効かない
+    blockFoes: true,       // 敵と中立のいるマスは通り抜けられない
+    iceHolds: true,        // net: 敵（ICE）のいるノードには入れるが、その先へは抜けられない
+    escape: true           // net: 敵と同じノードから動くには振り切る判定が要り、動けるのは隣のノードまで
   };
 
   // 陣営。team が違う相手と中立は通り抜けられない
@@ -48,7 +75,7 @@
 
   var DEFAULT_ACTS = {
     grid: ['射撃', '格闘', 'ハック', '隠れる', 'アイテム'],
-    net: ['攻撃', '解除', '潜伏', '切断']
+    net: ['攻撃', '解除', '潜伏', 'ハック', '切断']
   };
 
   var CSS = [
@@ -87,6 +114,7 @@
     '.nt89 .nt-grid{display:grid;gap:2px;width:100%;min-height:0}',
     '.nt89 .nt-cell{position:relative;min-width:0;min-height:0;border:0 solid transparent;border-radius:4px;background:var(--s2);display:flex;flex-wrap:wrap;align-items:center;align-content:center;justify-content:center;gap:1px;cursor:pointer}',
     '.nt89 .t-wall{background:var(--tm)}',
+    '.nt89 .see{background:var(--bgn);border:1.5px solid var(--tm)}',
     '.nt89 .t-high{background:var(--bgw);border-color:var(--tw);border-width:1.5px 1.5px 4px}',
     '.nt89 .t-hazard{background:var(--bgd);border:1.5px dashed var(--td)}',
     '.nt89 .t-rough{background:var(--bgn)}',
@@ -100,6 +128,8 @@
     '.nt89 .nt-ti{font-size:16px;color:var(--tm)}',
     '.nt89 .nt-cell>.nt-ti.corner{position:absolute;top:2px;right:2px;font-size:11px}',
     '.nt89 .t-high .nt-ti{color:var(--tw)}',
+    '.nt89 .t-wall .nt-ti{color:var(--s1)}',
+    '.nt89 .t-wall.see .nt-ti{color:var(--ts)}',
     '.nt89 .t-hazard .nt-ti{color:var(--td)}',
     '.nt89 .nt-blk{width:66%;aspect-ratio:1/1;border-radius:4px;background:var(--bgn);border:1.5px solid var(--bds);border-bottom-width:4px;display:inline-flex;align-items:center;justify-content:center;color:var(--ts);font-size:13px}',
     '.nt89 .nt-cell.reach.empty::after{content:"";position:absolute;left:41%;top:41%;width:18%;height:18%;border-radius:50%;background:var(--ta);opacity:.5}',
@@ -163,8 +193,18 @@
     '.nt89 .nt-node.tgt{outline:2px solid var(--td);outline-offset:1px}',
     '.nt89 .nt-nh{display:flex;align-items:center;gap:4px;font-size:12px;min-width:0}',
     '.nt89 .nt-nh .ti{font-size:14px;color:var(--ts)}',
-    '.nt89 .ice .nt-nh .ti,.nt89 .nt-ntag{color:var(--tw)}',
-    '.nt89 .nt-ntag{font-size:11px;font-weight:500}',
+    '.nt89 .nt-node.shut{border-bottom-width:4px}',
+    '.nt89 .nt-node.goal:not(.ice):not(.reach){border-color:var(--tsu)}',
+    '.nt89 .nt-sw.sw-node{border:1px solid var(--bds)}',
+    '.nt89 .nt-sw.sw-ice{background:var(--bgw);border:1px solid var(--tw)}',
+    '.nt89 .nt-sw.sw-shut{border-bottom-width:4px}',
+    '.nt89 .nt-sw.sw-goal{border:1px solid var(--tsu)}',
+    '.nt89 .nt-sw.sw-goal .nt-ti{color:var(--tsu)}',
+    '.nt89 .nt-sw.sw-nreach{background:var(--bga);border:1px dashed var(--ta)}',
+    '.nt89 .nt-lg>.c-accent,.nt89 .nt-lg>.c-success,.nt89 .nt-lg>.c-warning,.nt89 .nt-lg>.c-danger,.nt89 .nt-lg>.c-neutral{color:var(--fg)}',
+    '.nt89 .nt-nh .nt-ki{color:var(--fg)}',
+    '.nt89 .nt-nh .nt-goal{color:var(--tsu)}',
+    '.nt89 .nt-ndv{font-size:11px;font-weight:500;color:var(--ts);border:1px solid var(--bds);border-radius:4px;padding:0 3px;line-height:1.3}',
     '.nt89 .nt-nl{flex:1;min-width:0;overflow-wrap:anywhere}',
     '.nt89 .nt-nid{font-size:11px;color:var(--tm);font-family:var(--mono)}',
     '.nt89 .nt-toks{display:flex;flex-wrap:wrap;align-items:center;gap:5px}',
@@ -330,6 +370,7 @@
     m.mode = d.mode === 'net' ? 'net' : 'grid';
     m.title = d.title != null ? String(d.title) : (m.mode === 'net' ? 'ネット空間' : '戦闘');
     m.round = d.round != null && d.round !== '' ? String(d.round) : null;
+    readRules(d, m);
     if (m.mode === 'grid') readMap(d, m);
     else readNet(d, m);
     readUnits(d, m);
@@ -338,6 +379,119 @@
     m.acts = list(d.acts).map(String);
     if (!m.acts.length) m.acts = DEFAULT_ACTS[m.mode].concat(m.items.length ? ['拾う'] : []);
     return m;
+  }
+
+  // GM の決まり（rules）。書かなかったところは既定のまま
+  function readRules(d, m) {
+    var W = m.warn;
+    var r = d.rules;
+    var isObj = function (x) { return x && typeof x === 'object' && !Array.isArray(x); };
+    m.rules = {};
+    m.terrain = {};
+    m.kinds = {};
+    m.status = {};
+    Object.keys(RULES).forEach(function (k) { m.rules[k] = RULES[k]; });
+    Object.keys(TERRAIN).forEach(function (c) { m.terrain[c] = copy(TERRAIN[c]); });
+    Object.keys(KINDS).forEach(function (k) { m.kinds[k] = copy(KINDS[k]); m.kinds[k].name = k; });
+    Object.keys(STATUS).forEach(function (k) { m.status[k] = STATUS[k]; });
+    if (r == null) return;
+    if (!isObj(r)) { W.push('rules はオブジェクト（{...}）で書きます'); return; }
+    Object.keys(r).forEach(function (k) {
+      var v = r[k];
+      if (k === 'terrain' || k === 'kinds' || k === 'status') {
+        if (!isObj(v)) { W.push('rules.' + k + ' はオブジェクト（{...}）で書きます'); return; }
+        Object.keys(v).forEach(function (name) {
+          if (k === 'terrain') readTerrainRule(m, name, v[name]);
+          else if (k === 'kinds') readKindRule(m, name, v[name]);
+          else readStatusRule(m, name, v[name]);
+        });
+      } else if (k === 'cover') {
+        if (v === 'adjacent' || v === 'line') m.rules.cover = v;
+        else W.push('rules.cover は "adjacent"（撃たれる側の隣だけ）か "line"（射線上のどこでも）です');
+      } else if (RULES.hasOwnProperty(k)) {
+        if (typeof v === 'boolean') m.rules[k] = v;
+        else W.push('rules.' + k + ' は true か false です');
+      } else if (k.charAt(0) !== '_') {
+        W.push('rules の「' + k + '」は知らない決まりです（読み飛ばしました）');
+      }
+    });
+  }
+
+  function copy(o) {
+    var c = {};
+    Object.keys(o).forEach(function (k) { c[k] = o[k]; });
+    return c;
+  }
+
+  function readTerrainRule(m, c, v) {
+    var W = m.warn;
+    if (chars(c).length !== 1) { W.push('rules.terrain の記号は 1 文字です（"' + c + '"）'); return; }
+    if (!v || typeof v !== 'object') { W.push('rules.terrain["' + c + '"] はオブジェクトで書きます'); return; }
+    var base = m.terrain[c];
+    var t = base ? copy(base) : { name: c, cls: 'floor', walk: 1, sight: 'clear' };
+    if (v.look != null) {
+      if (LOOKS[v.look]) {
+        t.cls = v.look;
+        if (!base) {
+          // 新しい記号は、見た目の元になった地形の性質を引き継ぐ（書いた項目で上書き）
+          var proto = null;
+          Object.keys(TERRAIN).forEach(function (k) { if (!proto && TERRAIN[k].cls === v.look) proto = TERRAIN[k]; });
+          if (proto) { t = copy(proto); t.name = c; }
+        }
+      } else {
+        W.push('rules.terrain["' + c + '"].look は ' + Object.keys(LOOKS).join(' / ') + ' のどれかです');
+      }
+    }
+    if (v.name != null) { t.name = String(v.name); delete t.thing; }
+    if (v.icon !== undefined) t.icon = v.icon ? String(v.icon) : null;
+    if (v.walk != null) {
+      var w = Number(v.walk);
+      if (isFinite(w) && w >= 0) t.walk = Math.floor(w);
+      else W.push('rules.terrain["' + c + '"].walk は 0 以上の数です（0 は通れない）');
+    }
+    if (v.sight != null) {
+      if (SIGHT_WORDS[v.sight]) t.sight = SIGHT_WORDS[v.sight];
+      else W.push('rules.terrain["' + c + '"].sight は "通る" "半遮蔽" "遮る" のどれかです');
+    }
+    if (v.high != null) t.high = !!v.high;
+    if (v.warn !== undefined) t.warn = v.warn ? String(v.warn) : null;
+    m.terrain[c] = t;
+  }
+
+  function kindKey(m, s) {
+    if (s == null) return null;
+    s = String(s).trim();
+    if (m.kinds[s]) return s;
+    var a = KIND_ALIAS[s] || KIND_ALIAS[s.toLowerCase()];
+    return a && m.kinds[a] ? a : null;
+  }
+
+  function readKindRule(m, name, v) {
+    var W = m.warn;
+    if (!v || typeof v !== 'object') { W.push('rules.kinds["' + name + '"] はオブジェクトで書きます'); return; }
+    var key = kindKey(m, name) || String(name);
+    var k = m.kinds[key] ? copy(m.kinds[key]) : { name: key, icon: 'server', color: 'neutral' };
+    if (v.icon != null) k.icon = String(v.icon);
+    if (v.openIcon != null) k.openIcon = String(v.openIcon);
+    if (v.color != null) {
+      if (COLORS[v.color]) k.color = v.color;
+      else W.push('rules.kinds["' + name + '"].color は accent / success / warning / danger / neutral のどれかです');
+    }
+    if (v.holds != null) k.holds = !!v.holds;
+    m.kinds[key] = k;
+  }
+
+  function readStatusRule(m, name, v) {
+    var icon = null;
+    var color = 'warning';
+    if (Array.isArray(v)) { icon = v[0]; color = v[1] || color; }
+    else if (v && typeof v === 'object') { icon = v.icon; color = v.color || color; }
+    else if (typeof v === 'string') icon = v;
+    if (!COLORS[color]) {
+      m.warn.push('rules.status["' + name + '"] の色は accent / success / warning / danger / neutral のどれかです');
+      color = 'warning';
+    }
+    m.status[name] = icon ? [String(icon), color] : null;
   }
 
   function readMap(d, m) {
@@ -359,7 +513,7 @@
       var out = [];
       for (var x = 0; x < w; x++) {
         var c = r.charAt(x) || '.';
-        if (!TERRAIN[c]) { unknown[c] = true; c = '.'; }
+        if (!m.terrain[c]) { unknown[c] = true; c = '.'; }
         out.push(c);
       }
       return out;
@@ -381,21 +535,58 @@
     m.nodeById = {};
     m.layers = layers.map(function (L, li) {
       var names = Array.isArray(L) ? L : [L];
-      return names.map(function (nm, ni) {
-        nm = String(nm);
-        var ice = /^ICE\s*[:：]/i.test(nm);
-        var node = {
-          id: String(li + 1) + (names.length > 1 ? 'abcdefghij'.charAt(ni) : ''),
-          name: nm,
-          label: ice ? nm.replace(/^ICE\s*[:：]\s*/i, '') : nm,
-          ice: ice,
-          layer: li
-        };
+      return names.map(function (raw, ni) {
+        var node = readNode(m, raw);
+        node.id = String(li + 1) + (names.length > 1 ? 'abcdefghij'.charAt(ni) : '');
+        node.layer = li;
         m.nodes.push(node);
         m.nodeById[node.id] = node;
         return node;
       });
     });
+    list(d.goal).forEach(function (g) {
+      var n = findNode(m, g);
+      if (n) n.goal = true;
+      else m.warn.push('goal の「' + g + '」は net にありません');
+    });
+  }
+
+  // ノード 1 つ。"名前" / "関門:名前"（頭に種類）/ {"name","kind","dv","open","goal","holds","note"}
+  function readNode(m, raw) {
+    var n = { name: '', raw: '', kind: null, dv: null, open: false, goal: false, holds: null, note: '' };
+    if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+      n.name = String(raw.name != null ? raw.name : '');
+      n.raw = n.name;
+      if (raw.kind != null && raw.kind !== '') {
+        n.kind = kindKey(m, raw.kind);
+        if (!n.kind) m.warn.push('ノード「' + n.name + '」の kind「' + raw.kind + '」は知らない種類です（rules.kinds で足せます）');
+      }
+      if (raw.dv != null && raw.dv !== '') n.dv = String(raw.dv);
+      n.open = !!raw.open;
+      n.goal = !!raw.goal;
+      if (raw.holds != null) n.holds = !!raw.holds;
+      if (raw.note != null) n.note = String(raw.note);
+    } else {
+      var s = String(raw);
+      n.raw = s;
+      n.name = s;
+      var mt = /^([^:：]+)\s*[:：]\s*(.+)$/.exec(s);
+      if (mt) {
+        var k = kindKey(m, mt[1]);
+        if (k) { n.kind = k; n.name = mt[2]; }
+        // 1.2 までの「ICE:番犬」。いまは ICE のコマがいるかどうかで色が付くので、頭の ICE: は外すだけ
+        else if (/^ice$/i.test(mt[1].trim())) n.name = mt[2];
+      }
+    }
+    if (!n.name) n.name = '？';
+    n.label = n.name;
+    if (n.holds == null) n.holds = !!(n.kind && m.kinds[n.kind].holds);
+    return n;
+  }
+
+  // 閉じていて、その先の層へ進めないノード
+  function shut(n) {
+    return n.holds && !n.open;
   }
 
   function findNode(m, at) {
@@ -405,7 +596,7 @@
     if (m.nodeById[low]) return m.nodeById[low];
     for (var i = 0; i < m.nodes.length; i++) {
       var n = m.nodes[i];
-      if (n.name === s || n.label === s) return n;
+      if (n.name === s || n.raw === s) return n;
     }
     return null;
   }
@@ -448,7 +639,7 @@
       var pl = placeOf(m, r.at, name);
       u.pos = pl.pos;
       u.place = pl.place;
-      if (u.pos && !TERRAIN[m.cells[u.pos.y][u.pos.x]].walk) W.push(name + ' が通れないマス（' + u.place + '）にいます');
+      if (u.pos && !m.terrain[m.cells[u.pos.y][u.pos.x]].walk) W.push(name + ' が通れないマス（' + u.place + '）にいます');
       // 前のターンの移動の跡。"F2"（出発点だけ。道は最短で引く）か ["F2","F3","E3"]（通った順）
       if (m.mode === 'grid' && u.pos && r.from != null && r.from !== '') {
         var pts = list(r.from).map(function (s) { return parseCoord(s, m); });
@@ -507,9 +698,14 @@
 
   // ---------------------------------------------------------------- 移動できる範囲
 
-  function blocks(o, u) {
-    if (o.down) return false;
+  function blocks(m, o, u) {
+    if (o.down || !m.rules.blockFoes) return false;
     return o.team === 'npc' || o.team !== u.team;
+  }
+
+  // net で行く手をふさぐ相手（敵の陣営で、倒れていない人）
+  function hostileTo(o, u) {
+    return !o.down && o !== u && o.team !== 'npc' && o.team !== u.team;
   }
 
   // start から各マスへの道のり（上下左右）。cost は「移動力 × 1000 + 危険地帯を踏んだ数」なので、
@@ -537,11 +733,12 @@
         var y = by + steps[s][1];
         if (x < 0 || y < 0 || x >= m.w || y >= m.h) continue;
         var ch = m.cells[y][x];
-        if (!TERRAIN[ch].walk) continue;
+        var t = m.terrain[ch];
+        if (!t.walk) continue;
         var o = occ[coord(x, y)];
-        if (o && blocks(o, u)) continue;
+        if (o && blocks(m, o, u)) continue;
         var j = y * m.w + x;
-        var c = cost[b] + TERRAIN[ch].walk * 1000 + (ch === '~' ? 1 : 0);
+        var c = cost[b] + t.walk * 1000 + (t.warn ? 1 : 0);
         if (cost[j] == null || c < cost[j]) {
           cost[j] = c;
           prev[j] = b;
@@ -577,28 +774,75 @@
     return dist;
   }
 
+  // ノードごとの、u の行く手をふさぐ相手
+  function hostilesByNode(m, u) {
+    var h = {};
+    m.units.forEach(function (o) {
+      if (o.place && hostileTo(o, u)) (h[o.place] = h[o.place] || []).push(o);
+    });
+    return h;
+  }
+
+  // 隣の層のノード。閉じたノード（関門）からは奥の層へ進めない（open がいつ付くかは GM が決める）
+  function netNext(m, n, free) {
+    var out = [];
+    [n.layer - 1, n.layer + 1].forEach(function (li) {
+      if (!free && li > n.layer && shut(n)) return;
+      (m.layers[li] || []).forEach(function (x) { out.push(x); });
+    });
+    return out;
+  }
+
   function reachNet(m, u) {
-    if (u.move == null || !u.place) return null;
-    var hostile = {};
-    m.units.forEach(function (o) { if (o !== u && o.place && blocks(o, u)) hostile[o.place] = true; });
+    if (u.move == null || !u.place || !m.nodeById[u.place]) return null;
+    var R = m.rules;
+    var hostile = hostilesByNode(m, u);
+    var max = u.move;
+    if (R.escape && hostile[u.place]) max = Math.min(max, 1); // 振り切れるのは隣のノードまで
     var dist = {};
     dist[u.place] = 0;
     var q = [u.place];
     while (q.length) {
       var id = q.shift();
-      if (id !== u.place && hostile[id]) continue; // 敵のいるノードには入れるが、その先へは抜けられない
-      var layer = m.nodeById[id].layer;
-      [layer - 1, layer + 1].forEach(function (li) {
-        (m.layers[li] || []).forEach(function (n) {
-          if (dist[n.id] == null && dist[id] + 1 <= u.move) {
-            dist[n.id] = dist[id] + 1;
-            q.push(n.id);
-          }
-        });
+      if (id !== u.place && R.iceHolds && hostile[id]) continue; // 敵のいるノードには入れるが、その先へは抜けられない
+      netNext(m, m.nodeById[id], false).forEach(function (n) {
+        if (dist[n.id] == null && dist[id] + 1 <= max) {
+          dist[n.id] = dist[id] + 1;
+          q.push(n.id);
+        }
       });
     }
     delete dist[u.place];
     return dist;
+  }
+
+  // from から to までのノードの並び（決まりを無視した最短）。行けなければ null
+  function netRoute(m, from, to) {
+    var prev = {};
+    prev[from] = from;
+    var q = [from];
+    while (q.length) {
+      var id = q.shift();
+      if (id === to) break;
+      netNext(m, m.nodeById[id], true).forEach(function (n) {
+        if (prev[n.id] == null) { prev[n.id] = id; q.push(n.id); }
+      });
+    }
+    if (prev[to] == null) return null;
+    var out = [m.nodeById[to]];
+    for (var k = to; k !== from; k = prev[k]) out.unshift(m.nodeById[prev[k]]);
+    return out;
+  }
+
+  // ノードの説明（「関門・難易度15・閉じている・ゴール」）。何も無ければ空
+  function nodeFacts(m, n) {
+    var out = [];
+    if (n.kind) out.push(n.kind);
+    if (n.dv) out.push('難易度' + n.dv);
+    if (n.holds) out.push(n.open ? '開いている' : '閉じている');
+    if (n.goal) out.push('ゴール');
+    if (n.note) out.push(n.note);
+    return out;
   }
 
   // ---------------------------------------------------------------- 射線
@@ -648,31 +892,36 @@
     var i, c;
     for (i = 0; i < ln.cells.length; i++) {
       c = ln.cells[i];
-      if (m.cells[c.y][c.x] === '#') {
+      if (m.terrain[m.cells[c.y][c.x]].sight === 'block') {
         res.kind = 'blocked';
-        res.why = [coord(c.x, c.y) + 'の壁'];
+        res.why = [coord(c.x, c.y) + 'の' + m.terrain[m.cells[c.y][c.x]].name];
         res.hits = [coord(c.x, c.y)];
         return res;
       }
     }
     for (i = 0; i < ln.corners.length; i++) {
       var k = ln.corners[i];
-      if (m.cells[k[0].y][k[0].x] === '#' && m.cells[k[1].y][k[1].x] === '#') {
+      var t0 = m.terrain[m.cells[k[0].y][k[0].x]];
+      var t1 = m.terrain[m.cells[k[1].y][k[1].x]];
+      if (t0.sight === 'block' && t1.sight === 'block') {
         res.kind = 'blocked';
         res.hits = [coord(k[0].x, k[0].y), coord(k[1].x, k[1].y)];
-        res.why = [res.hits.join('と') + 'の壁の角'];
+        res.why = [res.hits.join('と') + 'の' + (t0.name === t1.name ? t0.name : t0.name + '・' + t1.name) + 'の角'];
         return res;
       }
     }
-    // 高所から高所でない相手を撃つと、半遮蔽（h）は効かない
-    var overCover = m.cells[from.y][from.x] === '^' && m.cells[to.y][to.x] !== '^';
+    // 高所から高所でない相手を撃つと、半遮蔽は効かない（rules.highOverCover）
+    var R = m.rules;
+    var overCover = R.highOverCover && m.terrain[m.cells[from.y][from.x]].high && !m.terrain[m.cells[to.y][to.x]].high;
     ln.cells.forEach(function (c) {
       var key = coord(c.x, c.y);
-      if (m.cells[c.y][c.x] === 'h' && !overCover && Math.abs(c.x - to.x) <= 1 && Math.abs(c.y - to.y) <= 1) {
-        res.why.push(key + 'の遮蔽物');
+      var near = R.cover === 'line' || (Math.abs(c.x - to.x) <= 1 && Math.abs(c.y - to.y) <= 1);
+      if (m.terrain[m.cells[c.y][c.x]].sight === 'cover' && !overCover && near) {
+        var tc = m.terrain[m.cells[c.y][c.x]];
+        res.why.push(key + 'の' + (tc.thing || tc.name));
         res.hits.push(key);
       }
-      others.forEach(function (o) {
+      if (R.unitsCover) others.forEach(function (o) {
         if (o.pos.x === c.x && o.pos.y === c.y) {
           res.why.push(o.name + 'が射線上');
           res.hits.push(key);
@@ -688,10 +937,39 @@
     return SIGHT_NAME[s.kind] + w + (s.kind === 'blocked' ? '' : '・距離' + s.dist);
   }
 
+  function infoBox(rows) {
+    if (!rows.length) return '';
+    return '<div class="nt-info">' + rows.map(function (r) {
+      return '<div class="nt-ir"><span class="nt-k">' + r[0] + '</span><span class="nt-iv">' + r[1] + '</span></div>';
+    }).join('') + '</div>';
+  }
+
+  // 地形の見た目のクラス。射線の通る壁（鉄格子など）は明るく描いて、ふつうの壁と分ける
+  function terrClass(t) {
+    return 't-' + t.cls + (t.cls === 'wall' && t.sight !== 'block' ? ' see' : '');
+  }
+
+  function nodeIcon(m, n) {
+    var k = n.kind ? m.kinds[n.kind] : null;
+    if (k) return n.holds && n.open && k.openIcon ? k.openIcon : k.icon;
+    return n.layer === 0 ? 'door-enter' : 'server';
+  }
+
+  function names(us) {
+    return us.map(function (o) { return o.name; }).join('・');
+  }
+
   // ---------------------------------------------------------------- 画面
 
-  // ひとかたまりにつなげて描く地形
-  var MERGE = { '#': 1, '^': 1, '~': 1, ':': 1 };
+  // 経路が通る地形の注意（危険地帯など。出発点は数えない）
+  function pathWarns(m, path) {
+    var out = [];
+    path.slice(1).forEach(function (p) {
+      var w = m.terrain[m.cells[p.y][p.x]].warn;
+      if (w && out.indexOf(w) < 0) out.push(w);
+    });
+    return out;
+  }
 
   // 射線の印。盤の敵のコマの左上と、行動パネルに出す
   var LOS_ICON = { clear: 'eye', half: 'shield-half', blocked: 'eye-off' };
@@ -759,10 +1037,10 @@
   }
 
   // コマの右下に出す状態の印（知っている状態異常の最初の 1 つ）
-  function statusMark(u) {
+  function statusMark(u, S) {
     if (u.down) return ['x', 'danger', '戦闘不能'];
     for (var i = 0; i < u.status.length; i++) {
-      var k = STATUS[u.status[i]];
+      var k = S[u.status[i]];
       if (k) return [k[0], k[1], u.status[i]];
     }
     return null;
@@ -927,12 +1205,13 @@
 
   // 宣言の 2 行目から。GM は盤を見られないので、経路と射線は文で渡す
   Board.prototype.details = function () {
+    if (this.m.mode === 'net') return this.netDetails();
     var out = [];
     var path = this.movePath();
     if (path) {
       var m = this.m;
-      var hazard = path.slice(1).some(function (p) { return m.cells[p.y][p.x] === '~'; });
-      out.push('経路：' + path.map(function (p) { return coord(p.x, p.y); }).join('→') + (hazard ? '（危険地帯を通る）' : ''));
+      var warns = pathWarns(m, path);
+      out.push('経路：' + path.map(function (p) { return coord(p.x, p.y); }).join('→') + (warns.length ? '（' + warns.join('・') + '）' : ''));
     } else if (this.move && this.m.mode === 'grid' && this.walk) {
       out.push('経路：なし（歩いてはたどり着けない）');
     }
@@ -940,6 +1219,63 @@
     if (own) out.push('射線：' + sightText(own, true));
     var foe = this.enemySight();
     if (foe) out.push('敵からの射線：' + foe);
+    return out;
+  };
+
+  // net：移動の経路と、そこで起きること（振り切り・足止め・閉じた関門・移動力）
+  Board.prototype.netCheck = function () {
+    var m = this.m;
+    var u = this.actor;
+    if (m.mode !== 'net' || !u || !u.place || !this.move || !m.nodeById[u.place]) return null;
+    var route = netRoute(m, u.place, this.move);
+    if (!route) return { route: null, issues: ['道がない'] };
+    var R = m.rules;
+    var H = hostilesByNode(m, u);
+    var issues = [];
+    var steps = route.length - 1;
+    if (R.escape && H[u.place]) {
+      issues.push(names(H[u.place]) + 'を振り切る判定が要る');
+      if (steps > 1) issues.push('振り切って動けるのは隣のノードまで');
+    }
+    route.forEach(function (n, i) {
+      if (i > 0 && i < steps && R.iceHolds && H[n.id]) issues.push(n.name + 'で' + names(H[n.id]) + 'に止められる');
+      var nx = route[i + 1];
+      if (nx && nx.layer > n.layer && shut(n)) issues.push(n.name + 'が閉じている' + (n.dv ? '（難易度' + n.dv + '）' : ''));
+    });
+    if (u.move != null && steps > u.move) issues.push('移動力の外');
+    return { route: route, issues: issues };
+  };
+
+  // net：いる（行く）ノードと、対象のノードの説明
+  Board.prototype.netNodes = function () {
+    var m = this.m;
+    var u = this.actor;
+    var out = [];
+    var here = m.nodeById[this.move || (u && u.place)];
+    if (here) out.push(here);
+    var t = this.target && this.target.place ? m.nodeById[this.target.place] : null;
+    if (t && t !== here) out.push(t);
+    return out.filter(function (n) { return nodeFacts(m, n).length; });
+  };
+
+  Board.prototype.netDetails = function () {
+    var m = this.m;
+    var u = this.actor;
+    var out = [];
+    var ck = this.netCheck();
+    if (ck) {
+      out.push('経路：' + (ck.route ? ck.route.map(function (n) { return n.name; }).join('→') : 'なし') +
+        (ck.issues.length ? '（' + ck.issues.join('・') + '）' : ''));
+    }
+    var ns = this.netNodes();
+    if (ns.length) out.push('ノード：' + ns.map(function (n) { return n.name + '（' + nodeFacts(m, n).join('・') + '）'; }).join('／'));
+    var here = this.move || u.place;
+    var H = u ? hostilesByNode(m, u) : {};
+    if (here && H[here]) {
+      out.push('同じノードの敵：' + H[here].map(function (o) {
+        return o.name + (o.hp ? '(' + o.hp.cur + (o.hp.max != null ? '/' + o.hp.max : '') + ')' : '');
+      }).join(' '));
+    }
     return out;
   };
 
@@ -958,7 +1294,7 @@
     return n ? n.name : key;
   };
 
-  // 画面に出す場所の名前（ICE のノードは「ICE:」を外す。送る文は placeName のまま）
+  // 画面に出す場所の名前（ノードは名前。grid は座標）
   Board.prototype.placeLabel = function (key) {
     if (this.m.mode === 'grid') return key;
     var n = this.m.nodeById[key];
@@ -1033,7 +1369,7 @@
     if (key === this.actor.place) { this.move = null; return; }
     if (m.mode === 'grid') {
       var p = parseCoord(key, m);
-      if (!TERRAIN[m.cells[p.y][p.x]].walk) {
+      if (!m.terrain[m.cells[p.y][p.x]].walk) {
         this.target = this.isTargetPlace(key) ? null : { place: key };
         return;
       }
@@ -1060,7 +1396,7 @@
     h.push('<div class="nt89">');
     h.push(this.headHtml());
     h.push(this.orderHtml());
-    h.push('<div class="nt-board">' + (m.mode === 'grid' ? this.gridHtml() + this.legendHtml() : this.netHtml()) + '</div>');
+    h.push('<div class="nt-board">' + (m.mode === 'grid' ? this.gridHtml() + this.legendHtml() : this.netHtml() + this.netLegendHtml()) + '</div>');
     h.push(this.panelHtml());
     h.push(this.unitsHtml());
     h.push(this.itemsHtml());
@@ -1111,8 +1447,10 @@
       for (var x = 0; x < m.w; x++) {
         var ch = m.cells[y][x];
         var key = coord(x, y);
-        if (!TERRAIN[ch].icon || !TERRAIN[ch].walk || seen[key]) continue;
-        if (!MERGE[ch]) {
+        var tr = m.terrain[ch];
+        // 通れない地形の印は、半遮蔽の箱（cellHtml）が持つ。壁の見た目だけはかたまりの角に出す
+        if (!tr.icon || (!tr.walk && tr.cls !== 'wall') || seen[key]) continue;
+        if (!MERGE_LOOK[tr.cls]) {
           if (!busy[key]) this.iconAt[key] = true;
           continue;
         }
@@ -1254,15 +1592,15 @@
     var self = this;
     var key = coord(x, y);
     var ch = m.cells[y][x];
-    var t = TERRAIN[ch];
+    var t = m.terrain[ch];
     var us = this.unitsAt(key);
     var its = this.itemsAt(key);
     var ghost = !!(this.actor && this.move === key);
     var n = us.length + (ghost ? 1 : 0);
     var s = this.sightNow;
     var steps = this.reach ? this.reach[key] : null;
-    var cls = 'nt-cell t-' + t.cls;
-    if (MERGE[ch]) {
+    var cls = 'nt-cell ' + terrClass(t);
+    if (MERGE_LOOK[t.cls]) {
       if (same(m, x, y - 1, ch)) cls += ' mn';
       if (same(m, x + 1, y, ch)) cls += ' me';
       if (same(m, x, y + 1, ch)) cls += ' ms';
@@ -1276,7 +1614,7 @@
     if (s && s.hits.indexOf(key) >= 0) cls += ' hit' + (s.kind === 'blocked' ? ' blk' : '');
     var inner = '';
     // 地形の印。半遮蔽はマスの中の箱、つながる地形はかたまりの右上の角にだけ
-    if (t.icon && !t.walk) inner += '<span class="nt-blk"><i class="ti ti-' + t.icon + '"></i></span>';
+    if (t.icon && !t.walk && t.cls !== 'wall') inner += '<span class="nt-blk"><i class="ti ti-' + t.icon + '"></i></span>';
     else if (t.icon && this.iconAt[key]) inner += '<i class="ti ti-' + t.icon + ' nt-ti corner"></i>';
     // 人がいるマスの物は左下の小さな印だけ（下の一覧からタップできる）
     if (n && its.length) inner += '<span class="nt-cb bl c-warning" title="' + esc(its.map(function (it) { return it.name; }).join('、')) + '"><i class="ti ti-' + esc(its[0].icon) + '"></i></span>';
@@ -1287,10 +1625,10 @@
     if (lone) {
       var los = this.losOf[lone.i];
       if (los) inner += '<span class="nt-cb tl los-' + los + '" title="' + esc(this.actor.name + 'からの射線：' + SIGHT_NAME[los]) + '"><i class="ti ti-' + LOS_ICON[los] + '"></i></span>';
-      var sm = statusMark(lone);
+      var sm = statusMark(lone, m.status);
       if (sm) inner += '<span class="nt-cb br c-' + sm[1] + '" title="' + esc(sm[2]) + '"><i class="ti ti-' + sm[0] + '"></i></span>';
     }
-    if (this.isTargetPlace(key) && !n && !its.length && (t.walk || ch === '#')) inner += '<i class="ti ti-crosshair nt-mk"></i>';
+    if (this.isTargetPlace(key) && !n && !its.length && (t.walk || t.sight === 'block')) inner += '<i class="ti ti-crosshair nt-mk"></i>';
     var tip = key + ' ' + t.name + (steps != null ? '（移動 ' + steps + '）' : '');
     return '<div class="' + cls + '" data-cell="' + key + '" title="' + esc(tip) + '">' + inner + '</div>';
   };
@@ -1299,10 +1637,10 @@
     var m = this.m;
     var used = {};
     m.cells.forEach(function (r) { r.forEach(function (c) { used[c] = true; }); });
-    var out = Object.keys(TERRAIN).filter(function (c) { return c !== '.' && used[c]; }).map(function (c) {
-      var t = TERRAIN[c];
-      var sw = c === 'h' ? '<span class="nt-sw sw-cover"></span>' :
-        '<span class="nt-sw t-' + t.cls + '">' + (t.icon ? '<i class="ti ti-' + t.icon + ' nt-ti"></i>' : '') + '</span>';
+    var out = Object.keys(m.terrain).filter(function (c) { return c !== '.' && used[c]; }).map(function (c) {
+      var t = m.terrain[c];
+      var sw = t.cls === 'cover' && !t.walk ? '<span class="nt-sw sw-cover"></span>' :
+        '<span class="nt-sw ' + terrClass(t) + '">' + (t.icon ? '<i class="ti ti-' + t.icon + ' nt-ti"></i>' : '') + '</span>';
       return '<span class="nt-lg">' + sw + t.name + '</span>';
     });
     if (this.reach) out.push('<span class="nt-lg"><span class="nt-sw sw-reach"></span>移動できる範囲</span>');
@@ -1311,6 +1649,27 @@
         return '<i class="ti ti-' + LOS_ICON[k] + ' los-' + k + '"></i>' + SIGHT_NAME[k];
       }).join(' ') + '</span>');
     }
+    return out.length ? '<div class="nt-legend">' + out.join('') + '</div>' : '';
+  };
+
+  // net の凡例。盤に出ているものだけ
+  Board.prototype.netLegendHtml = function () {
+    var m = this.m;
+    var out = [];
+    var seen = {};
+    m.nodes.forEach(function (n) {
+      if (!n.kind || seen[n.kind]) return;
+      seen[n.kind] = true;
+      out.push('<span class="nt-lg"><i class="ti ti-' + esc(m.kinds[n.kind].icon) + ' c-' + m.kinds[n.kind].color + '"></i>' + esc(n.kind) + '</span>');
+    });
+    var any = function (f) { return m.nodes.some(f); };
+    if (any(function (n) { return shut(n); })) out.push('<span class="nt-lg"><span class="nt-sw sw-node sw-shut"></span>閉じている（先へ進めない）</span>');
+    if (any(function (n) { return n.dv; })) out.push('<span class="nt-lg"><span class="nt-ndv">15</span>難易度</span>');
+    if (any(function (n) { return n.goal; })) out.push('<span class="nt-lg"><span class="nt-sw sw-goal"><i class="ti ti-flag nt-ti"></i></span>ゴール</span>');
+    if (m.units.some(function (u) { return u.team === 'them' && !u.down && u.place; })) {
+      out.push('<span class="nt-lg"><span class="nt-sw sw-ice"></span>敵がいる' + (m.rules.iceHolds ? '（先へ抜けられない）' : '') + '</span>');
+    }
+    if (this.reach) out.push('<span class="nt-lg"><span class="nt-sw sw-nreach"></span>移動できる</span>');
     return out.length ? '<div class="nt-legend">' + out.join('') + '</div>' : '';
   };
 
@@ -1330,18 +1689,25 @@
 
   Board.prototype.nodeHtml = function (n) {
     var self = this;
-    var cls = 'nt-node' + (n.ice ? ' ice' : '');
+    var m = this.m;
+    var foes = this.unitsAt(n.id).filter(function (o) { return o.team === 'them' && !o.down; });
+    var cls = 'nt-node' + (foes.length ? ' ice' : '') + (shut(n) ? ' shut' : '') + (n.goal ? ' goal' : '');
     if (this.reach && this.reach[n.id] != null) cls += ' reach';
     if (this.move === n.id) cls += ' sel';
     if (this.isTargetPlace(n.id)) cls += ' tgt';
-    var icon = n.ice ? 'shield-lock' : (n.layer === 0 ? 'door-enter' : 'server');
+    var k = n.kind ? m.kinds[n.kind] : null;
     var toks = this.unitsAt(n.id).map(function (u) { return self.tokHtml(u); }).join('') +
       this.itemsAt(n.id).map(function (it) { return self.itemHtml(it); }).join('');
     if (this.actor && this.move === n.id) toks += this.tokHtml(this.actor, true);
     if (this.isTargetPlace(n.id)) toks += '<i class="ti ti-crosshair nt-mk"></i>';
-    return '<div class="' + cls + '" data-node="' + n.id + '">' +
-      '<div class="nt-nh"><i class="ti ti-' + icon + '"></i>' + (n.ice ? '<span class="nt-ntag">ICE</span>' : '') +
-      '<span class="nt-nl">' + esc(n.label) + '</span><span class="nt-nid">' + n.id + '</span></div>' +
+    var facts = nodeFacts(m, n);
+    var tip = n.name + (facts.length ? '（' + facts.join('・') + '）' : '') + (foes.length ? '　敵：' + names(foes) : '');
+    return '<div class="' + cls + '" data-node="' + n.id + '" title="' + esc(tip) + '">' +
+      '<div class="nt-nh"><i class="ti ti-' + esc(nodeIcon(m, n)) + (k ? ' c-' + k.color + ' nt-ki' : '') + '"></i>' +
+      '<span class="nt-nl">' + esc(n.label) + '</span>' +
+      (n.dv ? '<span class="nt-ndv" title="難易度">' + esc(n.dv) + '</span>' : '') +
+      (n.goal ? '<i class="ti ti-flag nt-goal" title="ゴール"></i>' : '') +
+      '<span class="nt-nid">' + n.id + '</span></div>' +
       (toks ? '<div class="nt-toks">' + toks + '</div>' : '') + '</div>';
   };
 
@@ -1425,18 +1791,19 @@
       '</div>';
   };
 
-  // 射線と経路の注意。宣言どおりに動いたあとの位置で数える（grid だけ）
+  // 射線と経路の注意。宣言どおりに動いたあとの位置で数える
   Board.prototype.infoHtml = function () {
     var m = this.m;
     var me = this.actor;
-    if (m.mode !== 'grid' || !me) return '';
+    if (!me) return '';
+    if (m.mode === 'net') return infoBox(this.netRows());
     var rows = [];
     var path = this.movePath();
     var warn = [];
     if (this.move && this.walk && !path) {
       warn.push('歩いてはたどり着けない');
     } else {
-      if (path && path.slice(1).some(function (p) { return m.cells[p.y][p.x] === '~'; })) warn.push('危険地帯を通る');
+      if (path) warn = warn.concat(pathWarns(m, path));
       if (this.move && this.reach && this.reach[this.move] == null) warn.push('移動力の外（判定は GM）');
     }
     if (warn.length) rows.push(['経路', '<span class="nt-tag c-warning"><i class="ti ti-alert-triangle"></i>' + esc(warn.join('・')) + '</span>']);
@@ -1454,10 +1821,37 @@
           '<i class="ti ti-' + LOS_ICON[o.s.kind] + '"></i>' + esc(o.u.name) + '</span>';
       }).join('')]);
     }
-    if (!rows.length) return '';
-    return '<div class="nt-info">' + rows.map(function (r) {
-      return '<div class="nt-ir"><span class="nt-k">' + r[0] + '</span><span class="nt-iv">' + r[1] + '</span></div>';
-    }).join('') + '</div>';
+    return infoBox(rows);
+  };
+
+  // net：経路の注意・ノードの説明・同じノードの敵
+  Board.prototype.netRows = function () {
+    var m = this.m;
+    var me = this.actor;
+    var rows = [];
+    var ck = this.netCheck();
+    if (ck && ck.issues.length) {
+      rows.push(['経路', ck.issues.map(function (w) {
+        return '<span class="nt-tag c-warning"><i class="ti ti-alert-triangle"></i>' + esc(w) + '</span>';
+      }).join('')]);
+    }
+    this.netNodes().forEach(function (n) {
+      var k = n.kind ? m.kinds[n.kind] : null;
+      var tags = [];
+      if (k) tags.push('<span class="nt-tag c-' + k.color + '"><i class="ti ti-' + esc(nodeIcon(m, n)) + '"></i>' + esc(n.kind + (n.dv ? ' ' + n.dv : '')) + '</span>');
+      if (n.holds) tags.push('<span class="nt-tag c-' + (n.open ? 'success' : 'warning') + '">' + (n.open ? '開いている' : '閉じている') + '</span>');
+      if (n.goal) tags.push('<span class="nt-tag c-success"><i class="ti ti-flag"></i>ゴール</span>');
+      if (n.note) tags.push('<span>' + esc(n.note) + '</span>');
+      if (tags.length) rows.push(['ノード', '<span>' + esc(n.name) + '</span>' + tags.join('')]);
+    });
+    var here = this.move || me.place;
+    var H = hostilesByNode(m, me);
+    if (here && H[here]) {
+      rows.push(['同じ所', H[here].map(function (o) {
+        return '<span class="nt-tag c-' + o.color + '">' + esc(o.name) + '</span>';
+      }).join('')]);
+    }
+    return rows;
   };
 
   Board.prototype.panelHtml = function () {
@@ -1521,7 +1915,7 @@
       var st = u.status.slice();
       if (u.down && st.indexOf('戦闘不能') < 0) st.unshift('戦闘不能');
       var sts = st.length ? '<span class="nt-sts">' + st.map(function (s) {
-        var k = STATUS[s];
+        var k = m.status[s];
         if (s === '戦闘不能') k = ['x', 'danger'];
         return '<span class="nt-st' + (k ? ' c-' + k[1] : '') + '">' + (k ? '<i class="ti ti-' + k[0] + '"></i>' : '') + esc(s) + '</span>';
       }).join('') + '</span>' : '';

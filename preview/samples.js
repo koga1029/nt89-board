@@ -32,18 +32,54 @@ window.NT89_SAMPLES = {
     "mode": "net",
     "title": "経理サーバ（荒巻系列）",
     "round": 1,
-    "net": ["入口", "ICE:番犬", ["カメラ制御", "ICE:迷路"], "データ庫"],
+    "net": [
+      "入口",
+      { "name": "外周パス", "kind": "関門", "dv": 13, "open": true },
+      ["制御:カメラ制御", "データ:社員名簿"],
+      { "name": "管理パス", "kind": "関門", "dv": 15 },
+      { "name": "経理データ", "kind": "データ", "goal": true }
+    ],
     "units": [
-      { "name": "ライム", "side": "pc", "at": "2", "hp": "18/25", "move": 1, "you": true },
+      { "name": "ライム", "side": "pc", "at": "2", "hp": "18/25", "move": 2, "you": true },
       { "name": "番犬", "side": "ice", "at": "2", "hp": "15/15", "status": ["追跡"] },
-      { "name": "迷路", "side": "ice", "at": "3b", "hp": "20/20" }
+      { "name": "迷路", "side": "ice", "at": "4", "hp": "20/20" }
     ],
     "items": [
-      { "name": "管理者パスワード", "at": "3a", "icon": "key" }
+      { "name": "管理者パスワード", "at": "3b", "icon": "key" }
     ],
     "order": ["番犬", "ライム"],
     "now": "ライム",
-    "acts": ["攻撃プログラム", "解除", "潜伏", "切断"]
+    "acts": ["攻撃プログラム", "解除", "潜伏", "ハック", "切断"]
+  },
+
+  'GMの決まり（下水道）': {
+    "title": "旧・地下鉄の排水路",
+    "round": 1,
+    "rules": {
+      "terrain": {
+        "w": { "name": "水路", "look": "rough", "walk": 2, "icon": "ripple", "warn": "水に入る（足音が立つ）" },
+        "=": { "name": "鉄格子", "look": "wall", "icon": "fence", "sight": "通る" },
+        "o": { "name": "配管", "look": "cover", "icon": "barrel" }
+      },
+      "cover": "line",
+      "status": { "ずぶ濡れ": ["droplet", "accent"] }
+    },
+    "map": [
+      "..........",
+      "###==###..",
+      "....o..o..",
+      "wwwwwwwwww",
+      "....o.....",
+      ".........."
+    ],
+    "units": [
+      { "name": "ライム", "side": "pc", "at": "D6", "hp": "20/25", "move": 4, "you": true, "status": ["ずぶ濡れ"] },
+      { "name": "下水の番人", "side": "foe", "at": "I1", "hp": "14/14" },
+      { "name": "ドローン", "side": "foe", "at": "D1", "hp": "5/5", "status": ["照準"] }
+    ],
+    "order": ["ライム", "下水の番人", "ドローン"],
+    "now": "ライム",
+    "acts": ["射撃", "格闘", "ハック", "隠れる"]
   },
 
   '屋上の待ち伏せ': {
