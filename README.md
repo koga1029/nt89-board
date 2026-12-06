@@ -19,17 +19,19 @@ GM（Claude）は毎ターン **盤面 JSON ＋ 数行の呼び出しコード**
 - 操作する人から見た射線を、敵のコマの左上に印で出す（目 = 通る、盾 = 半遮蔽、斜線の目 = 遮られる）。
   行動パネルには「敵から」自分が見えているかも出るので、どこへ動くか盤の上で決められる
 - 移動の経路と、前のターンの移動の跡を盤に線で描く
+- **盤が出たときに前のターンを短く再生する**（動いた人が跡をたどって着く、受けたダメージが「−4」と浮かんで HP の縁が減る）。
+  選んだ経路や射線は出発点から引かれる。動きを減らす設定の人には動かさない
 - ダイスは振らない。判定はすべて GM
 
 ## 呼び出し
 
 ```html
 <div id="nt-board"></div>
-<script src="https://cdn.jsdelivr.net/gh/koga1029/nt89-board@v1.3.0/dist/battle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/koga1029/nt89-board@v1.4.0/dist/battle.min.js"></script>
 <script>NT89.render('#nt-board', { ...盤面JSON... })</script>
 ```
 
-URL は必ず**タグ（`@v1.3.0`）かコミットで固定**する。ブランチ指定（`@main`）は jsDelivr のキャッシュが残り、
+URL は必ず**タグ（`@v1.4.0`）かコミットで固定**する。ブランチ指定（`@main`）は jsDelivr のキャッシュが残り、
 更新が反映されたりされなかったりする。
 
 `NT89.render(描画先, 盤面)` の盤面は、オブジェクトでも JSON 文字列でもよい。
@@ -44,7 +46,7 @@ URL は必ず**タグ（`@v1.3.0`）かコミットで固定**する。ブラン
 | `title` / `round` | 見出し / ラウンド数 |
 | `map` | grid の地形。1 行 1 文字列。`.`床 `#`壁 `h`半遮蔽 `^`高所 `~`危険 `:`悪路 `+`扉 |
 | `net` | net の層。`["入口", "関門:外周パス", ["制御:カメラ", "データ:名簿"], {"name":"奥","kind":"データ","goal":true}]` |
-| `units` | `{"name","side","at","hp","armor","move","status","you","from"}`。必須は name / side / at。`from` は前のターンの出発点（移動の跡） |
+| `units` | `{"name","side","at","hp","armor","move","status","you","from","dmg","heal"}`。必須は name / side / at。`from` は前のターンの出発点（移動の跡）、`dmg` / `heal` はこのターンの増減（演出） |
 | `items` | `{"name","at","icon"}`。床の物。通れて射線も遮らない。タップで対象になる |
 | `order` / `now` | 行動順（名前の配列）/ いま行動する人 |
 | `acts` | 行動ボタンの並び |
@@ -79,7 +81,7 @@ URL は必ず**タグ（`@v1.3.0`）かコミットで固定**する。ブラン
   "units": [
     {"name": "ライム", "side": "pc", "at": "B6", "hp": "18/25", "armor": 3, "move": 4, "you": true},
     {"name": "ガンマ", "side": "ally", "at": "C6", "hp": "20/20", "armor": 2},
-    {"name": "チンピラA", "side": "foe", "at": "F2", "hp": "8/12", "status": ["出血"]},
+    {"name": "チンピラA", "side": "foe", "at": "F2", "hp": "8/12", "dmg": 4, "status": ["出血"]},
     {"name": "チンピラB", "side": "foe", "at": "E3", "hp": "12/12", "from": "H3"},
     {"name": "ドローン", "side": "foe", "at": "H4", "hp": "5/5", "status": ["照準"]},
     {"name": "屋台の店主", "side": "npc", "at": "B3"}
@@ -223,10 +225,10 @@ python -m http.server 8089 --directory nt89-board
 ## 更新して配信し直す
 
 1. `src/battle.js` を直し、プレビューで確かめる
-2. `src/battle.js` 冒頭と `package.json` の版を上げる（例: 1.3.1）
+2. `src/battle.js` 冒頭と `package.json` の版を上げる（例: 1.4.1）
 3. `npm run build`
-4. コミットして、新しいタグ（`v1.3.1` など）を打って push
-5. GM 用メモの URL の `@v1.3.0` を新しいタグに書き換える
+4. コミットして、新しいタグ（`v1.4.1` など）を打って push
+5. GM 用メモの URL の `@v1.4.0` を新しいタグに書き換える
 
 **一度打ったタグは付け直さない。**jsDelivr はタグの中身を長くキャッシュするので、同じ名前で中身を変えても届かない。
 

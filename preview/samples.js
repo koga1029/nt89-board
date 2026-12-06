@@ -14,7 +14,7 @@ window.NT89_SAMPLES = {
     "units": [
       { "name": "ライム", "side": "pc", "at": "B6", "hp": "18/25", "armor": 3, "move": 4, "you": true },
       { "name": "ガンマ", "side": "ally", "at": "C6", "hp": "20/20", "armor": 2 },
-      { "name": "チンピラA", "side": "foe", "at": "F2", "hp": "8/12", "status": ["出血"] },
+      { "name": "チンピラA", "side": "foe", "at": "F2", "hp": "8/12", "dmg": 4, "status": ["出血"] },
       { "name": "チンピラB", "side": "foe", "at": "E3", "hp": "12/12", "from": "H3" },
       { "name": "ドローン", "side": "foe", "at": "H4", "hp": "5/5", "status": ["照準"] },
       { "name": "屋台の店主", "side": "npc", "at": "B3" }
@@ -40,7 +40,7 @@ window.NT89_SAMPLES = {
       { "name": "経理データ", "kind": "データ", "goal": true }
     ],
     "units": [
-      { "name": "ライム", "side": "pc", "at": "2", "hp": "18/25", "move": 2, "you": true },
+      { "name": "ライム", "side": "pc", "at": "2", "hp": "18/25", "dmg": 3, "move": 2, "you": true },
       { "name": "番犬", "side": "ice", "at": "2", "hp": "15/15", "status": ["追跡"] },
       { "name": "迷路", "side": "ice", "at": "4", "hp": "20/20" }
     ],
@@ -99,7 +99,7 @@ window.NT89_SAMPLES = {
       { "name": "ライム", "side": "pc", "at": "C4", "hp": "9/25", "armor": 3, "move": 4, "you": true, "status": ["出血", "伏せ"] },
       { "name": "ジン", "side": "pc", "at": "D6", "hp": "22/22", "armor": 4, "move": 5, "you": true },
       { "name": "スナイパー", "side": "foe", "at": "B1", "hp": "14/14", "armor": 2, "status": ["照準"] },
-      { "name": "警備1", "side": "foe", "at": "H2", "hp": "0/16" },
+      { "name": "警備1", "side": "foe", "at": "H2", "hp": "0/16", "dmg": 5 },
       { "name": "警備2", "side": "foe", "at": "J5", "hp": "11/16", "status": ["炎上"], "from": ["I7", "I6", "J6"] },
       { "name": "人質", "side": "npc", "at": "I8", "status": ["拘束"] }
     ],

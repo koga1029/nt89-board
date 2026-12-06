@@ -1,8 +1,8 @@
-/*! NT89 battle board v1.3.0 | ネオ東京2089 戦闘盤面 | MIT License */
+/*! NT89 battle board v1.4.0 | ネオ東京2089 戦闘盤面 | MIT License */
 (function (root) {
   'use strict';
 
-  var VERSION = '1.3.0';
+  var VERSION = '1.4.0';
   var MAX_SIDE = 10;
   var LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
@@ -293,7 +293,29 @@
     '.nt89 .nt-items .nt-chip.tgt .ti{color:inherit}',
     // 注意書き
     '.nt89 .nt-warn{background:var(--bgd);color:var(--td);border-radius:6px;padding:7px 9px;font-size:11px;display:flex;flex-direction:column;gap:2px}',
-    '.nt89 .nt-fatal{background:var(--bgd);color:var(--td);border-radius:6px;padding:9px 11px;font-size:13px}'
+    '.nt89 .nt-fatal{background:var(--bgd);color:var(--td);border-radius:6px;padding:9px 11px;font-size:13px}',
+    // 演出。最初に描いたとき（.intro）と、選び直した直後（.fresh）にだけ 1 回動く。ネットの線だけはゆっくり流れ続ける
+    '@keyframes nt-pop{from{transform:scale(.4);opacity:0}}',
+    '@keyframes nt-rise{from{transform:translateY(6px);opacity:0}}',
+    '@keyframes nt-draw{from{stroke-dasharray:var(--len);stroke-dashoffset:var(--len)}to{stroke-dasharray:var(--len);stroke-dashoffset:0}}',
+    '@keyframes nt-hp{from{stroke-dasharray:var(--hp0)}}',
+    '@keyframes nt-lock{from{outline-offset:9px;outline-color:transparent}}',
+    '@keyframes nt-float{0%{opacity:0;transform:translate(-50%,2px)}15%{opacity:1;transform:translate(-50%,-3px)}75%{opacity:1;transform:translate(-50%,-6px)}100%{opacity:0;transform:translate(-50%,-14px)}}',
+    '@keyframes nt-flow{to{stroke-dashoffset:-10}}',
+    '.nt89.intro .nt-board,.nt89.intro .nt-panel{animation:nt-rise .35s ease-out backwards}',
+    '.nt89.intro .nt-panel{animation-delay:.1s}',
+    '.nt89.intro .nt-round{animation:nt-pop .3s .25s cubic-bezier(.3,1.5,.6,1) backwards}',
+    '.nt89.intro .nt-tok{animation:nt-pop .32s cubic-bezier(.3,1.5,.6,1) backwards;animation-delay:var(--d,0ms)}',
+    '.nt89.intro .nt-layer,.nt89.intro .nt-link{animation:nt-rise .3s ease-out backwards;animation-delay:calc(var(--li,0) * 90ms)}',
+    '.nt89 .nt-ring .hpa{animation:nt-hp .7s ease-in-out backwards;animation-delay:calc(var(--d,0ms) + .35s)}',
+    '.nt89 .nt-fl{position:absolute;left:50%;top:-7px;z-index:4;font-size:12px;font-weight:500;line-height:1;letter-spacing:0;padding:2px 4px;border-radius:4px;background:var(--s1);color:var(--fg);border:1px solid var(--fg);pointer-events:none;opacity:0;animation:nt-float 1.7s ease-out backwards;animation-delay:calc(var(--d,0ms) + .35s)}',
+    '.nt89 .nt-tok.ghost.fresh{animation:nt-pop .25s cubic-bezier(.3,1.5,.6,1) backwards}',
+    '.nt89 .tgt.fresh{animation:nt-lock .3s ease-out backwards}',
+    '.nt89 .nt-path.fresh,.nt89 .nt-los.fresh{animation:nt-draw .3s ease-out backwards}',
+    '.nt89 .nt-pop{display:inline-block;animation:nt-pop .3s cubic-bezier(.3,1.5,.6,1) backwards}',
+    '.nt89 .nt-link line{stroke-dasharray:4 3;animation:nt-flow 1.8s linear infinite}',
+    '.nt89 .nt-runner{fill:var(--fg)}',
+    '@media (prefers-reduced-motion:reduce){.nt89 *{animation:none!important}}'
   ].join('\n');
 
   // ---------------------------------------------------------------- 小道具
@@ -629,6 +651,8 @@
         hp: parseHp(r.hp, name, W),
         armor: num(r.armor),
         move: num(r.move),
+        dmg: num(r.dmg) > 0 ? num(r.dmg) : null,   // このターンに受けたダメージ（演出だけ。hp は減らしたあとの値を書く）
+        heal: num(r.heal) > 0 ? num(r.heal) : null, // このターンに回復した量（同上）
         status: list(r.status).map(String),
         acts: r.acts ? list(r.acts).map(String) : null,
         mark: r.mark != null && r.mark !== '' ? chars(String(r.mark)).slice(0, 2).join('') : autoMark(name),
@@ -1003,6 +1027,7 @@
   // コマの縁は HP の残り。味方と中立は丸、敵は角の丸い四角（色だけに頼らないため）
   var RING_O = 2 * Math.PI * 16.5;
   var RING_S = 4 * 15 + 2 * Math.PI * 9;
+  var TRAIL_MS = 750; // 前のターンの移動を再生する長さ
 
   function hpRate(u) {
     if (!u.hp) return 1;
@@ -1010,15 +1035,28 @@
     return u.hp.max ? Math.max(0, Math.min(1, u.hp.cur / u.hp.max)) : 1;
   }
 
-  function ringSvg(u, ghost) {
+  // intro が真なら、このターンの増減（dmg / heal）の前の HP から今の HP へ縁が動く
+  // このターンの増減の前の HP の割合。増減が書かれていなければ null
+  function hpBefore(u) {
+    if (!u.hp || !u.hp.max || (!u.dmg && !u.heal)) return null;
+    var before = Math.max(0, u.hp.cur) + (u.dmg || 0) - (u.heal || 0);
+    return Math.max(0, Math.min(1, before / u.hp.max));
+  }
+
+  function ringSvg(u, ghost, intro) {
     var sq = u.team === 'them';
     var shape = sq ? 'rect x="1.5" y="1.5" width="33" height="33" rx="9"' : 'circle cx="18" cy="18" r="16.5"';
     var len = sq ? RING_S : RING_O;
     var r = ghost ? 0 : hpRate(u);
+    var r0 = intro && !ghost ? hpBefore(u) : null;
+    var dash = function (x) { return (x * len).toFixed(1) + ' ' + len.toFixed(1); };
     var arc = '';
-    if (r > 0) {
+    if (r0 != null) {
+      arc = '<' + shape + ' class="hp hpa"' + (sq ? '' : ' transform="rotate(-90 18 18)"') +
+        ' stroke-dasharray="' + dash(r) + '" style="--hp0:' + dash(r0) + '"/>';
+    } else if (r > 0) {
       arc = '<' + shape + ' class="hp"' + (sq ? '' : ' transform="rotate(-90 18 18)"') +
-        (r < 1 ? ' stroke-dasharray="' + (r * len).toFixed(1) + ' ' + len.toFixed(1) + '"' : '') + '/>';
+        (r < 1 ? ' stroke-dasharray="' + dash(r) + '"' : '') + '/>';
     }
     return '<svg class="nt-ring" viewBox="0 0 36 36" aria-hidden="true"><' + shape + ' class="bg"/>' + arc + '</svg>';
   }
@@ -1030,7 +1068,7 @@
 
   function unitLabel(u) {
     var s = u.name;
-    if (u.hp) s += '　HP ' + u.hp.cur + (u.hp.max != null ? '/' + u.hp.max : '');
+    if (u.hp) s += '　HP ' + u.hp.cur + (u.hp.max != null ? '/' + u.hp.max : '') + (u.dmg ? '（−' + u.dmg + '）' : u.heal ? '（+' + u.heal + '）' : '');
     if (u.down) s += '　戦闘不能';
     if (u.status.length) s += '　' + u.status.join('・');
     return s;
@@ -1385,6 +1423,7 @@
     if (typeof root.sendPrompt === 'function') root.sendPrompt(t);
     else if (root.console) root.console.log('[NT89] sendPrompt がありません：' + t);
     this.sent = true;
+    this.justSent = true;
     this.draw();
   };
 
@@ -1392,8 +1431,17 @@
     var m = this.m;
     this.keepMore();
     this.prep();
+    // 演出。intro は最初に描いたときだけ、move / target は選び直した直後の 1 回だけ
+    var tk = this.targetKey();
+    this.fx = {
+      intro: !this.drawn,
+      move: !!this.move && this.move !== this.lastMove,
+      target: !!tk && tk !== this.lastTarget,
+      sent: !!this.justSent,
+      calm: !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches)
+    };
     var h = [];
-    h.push('<div class="nt89">');
+    h.push('<div class="nt89' + (this.fx.intro ? ' intro' : '') + '">');
     h.push(this.headHtml());
     h.push(this.orderHtml());
     h.push('<div class="nt-board">' + (m.mode === 'grid' ? this.gridHtml() + this.legendHtml() : this.netHtml() + this.netLegendHtml()) + '</div>');
@@ -1407,6 +1455,30 @@
     }
     h.push('</div>');
     this.el.innerHTML = h.join('');
+    if (!this.fx.calm) this.drawLines();
+    this.drawn = true;
+    this.lastMove = this.move;
+    this.lastTarget = tk;
+    this.justSent = false;
+  };
+
+  // 選び直した経路と射線を、出発点から引く。線の太さを画面に合わせている（non-scaling-stroke）ので、
+  // 点線の長さも画面の px で数える。描いたあとで線の長さを測って、その px で引く
+  Board.prototype.drawLines = function () {
+    [].forEach.call(this.el.querySelectorAll('.nt-over .draw'), function (ln) {
+      var ctm = ln.getScreenCTM && ln.getScreenCTM();
+      if (!ctm || !ln.getTotalLength) return;
+      var px = ln.getTotalLength() * Math.sqrt(Math.abs(ctm.a * ctm.d));
+      if (!(px > 0)) return;
+      ln.style.setProperty('--len', px.toFixed(1) + 'px');
+      ln.classList.add('fresh');
+    });
+  };
+
+  Board.prototype.targetKey = function () {
+    var t = this.target;
+    if (!t) return null;
+    return t.unit ? 'u' + t.unit.i : t.item ? 'i' + t.item.i : 'p' + t.place;
   };
 
   // 「GM に添える行」を開いていたら、描き直しても開いたままにする
@@ -1517,14 +1589,22 @@
   };
 
   Board.prototype.tokHtml = function (u, ghost) {
+    var fx = this.fx;
     var cls = 'nt-tok c-' + u.color + (u.team === 'them' ? ' them' : '');
-    var inner = ringSvg(u, ghost) + '<span class="nt-tm">' + esc(u.mark) + '</span>';
-    if (ghost) return '<span class="' + cls + ' ghost" aria-hidden="true">' + inner + '</span>';
+    var inner = ringSvg(u, ghost, fx.intro) + '<span class="nt-tm">' + esc(u.mark) + '</span>';
+    if (ghost) return '<span class="' + cls + ' ghost' + (fx.move ? ' fresh' : '') + '" aria-hidden="true">' + inner + '</span>';
     if (u === this.actor) cls += ' me';
-    if (this.isTargetUnit(u)) cls += ' tgt';
+    if (this.isTargetUnit(u)) cls += ' tgt' + (fx.target ? ' fresh' : '');
     if (u.down) cls += ' down';
+    // 登場の順番。前のターンに動いた人は、跡をたどり終えてから着く
+    var style = '';
+    if (fx.intro) {
+      style = ' style="--d:' + (this.trail(u) && this.m.mode === 'grid' ? TRAIL_MS : 80 + u.i * 45) + 'ms"';
+      if (u.dmg) inner += '<span class="nt-fl c-danger" aria-hidden="true">−' + u.dmg + '</span>';
+      else if (u.heal) inner += '<span class="nt-fl c-success" aria-hidden="true">+' + u.heal + '</span>';
+    }
     var label = esc(unitLabel(u));
-    return '<button type="button" class="' + cls + '" data-unit="' + u.i + '" title="' + label + '" aria-label="' + label + '">' + inner + '</button>';
+    return '<button type="button" class="' + cls + '" data-unit="' + u.i + '" title="' + label + '" aria-label="' + label + '"' + style + '>' + inner + '</button>';
   };
 
   Board.prototype.unitsAt = function (key) {
@@ -1563,17 +1643,26 @@
     var pts = function (arr) {
       return arr.map(function (p) { return (p.x + 0.5) + ',' + (p.y + 0.5); }).join(' ');
     };
+    var fx = this.fx;
     m.units.forEach(function (u) {
       var tr = self.trail(u);
-      if (tr && tr.length > 1) parts.push('<polyline class="nt-trail c-' + u.color + '" points="' + pts(tr) + '"' + NS + '/>');
+      if (!tr || tr.length < 2) return;
+      parts.push('<polyline class="nt-trail c-' + u.color + '" points="' + pts(tr) + '"' + NS + '/>');
+      // 最初に描いたときだけ、前のターンの動きを点でたどって見せる
+      if (fx.intro && !fx.calm) {
+        parts.push('<circle class="nt-runner c-' + u.color + '" r="0.13" cx="0" cy="0" opacity="0">' +
+          '<animateMotion dur="' + TRAIL_MS + 'ms" begin="0.15s" fill="freeze" path="M' + pts(tr).replace(/ /g, ' L') + '"/>' +
+          '<set attributeName="opacity" to="1" begin="0.15s"/>' +
+          '<animate attributeName="opacity" from="1" to="0" begin="' + (TRAIL_MS + 150) + 'ms" dur="250ms" fill="freeze"/></circle>');
+      }
     });
     var path = this.movePath();
-    if (path && path.length > 1) parts.push('<polyline class="nt-path" points="' + pts(path) + '"' + NS + '/>');
+    if (path && path.length > 1) parts.push('<polyline class="nt-path' + (fx.move ? ' draw' : '') + '" points="' + pts(path) + '"' + NS + '/>');
     var s = this.sightNow;
     if (s) {
       var a = this.posOf(this.actor);
       var b = this.targetPos();
-      parts.push('<line class="nt-los ' + s.kind + '" x1="' + (a.x + 0.5) + '" y1="' + (a.y + 0.5) + '" x2="' + (b.x + 0.5) + '" y2="' + (b.y + 0.5) + '"' + NS + '/>');
+      parts.push('<line class="nt-los ' + s.kind + (fx.target || fx.move ? ' draw' : '') + '" x1="' + (a.x + 0.5) + '" y1="' + (a.y + 0.5) + '" x2="' + (b.x + 0.5) + '" y2="' + (b.y + 0.5) + '"' + NS + '/>');
     }
     if (!parts.length) return '';
     return '<svg class="nt-over" viewBox="0 0 ' + m.w + ' ' + m.h + '" preserveAspectRatio="none" aria-hidden="true">' + parts.join('') + '</svg>';
@@ -1584,7 +1673,7 @@
   };
 
   Board.prototype.itemHtml = function (it) {
-    return '<button type="button" class="nt-item' + (this.isTargetItem(it) ? ' tgt' : '') + '" data-item="' + it.i + '" title="' + esc(it.name) + '" aria-label="' + esc(it.name) + '"><i class="ti ti-' + esc(it.icon) + '"></i></button>';
+    return '<button type="button" class="nt-item' + (this.isTargetItem(it) ? ' tgt' + (this.fx.target ? ' fresh' : '') : '') + '" data-item="' + it.i + '" title="' + esc(it.name) + '" aria-label="' + esc(it.name) + '"><i class="ti ti-' + esc(it.icon) + '"></i></button>';
   };
 
   Board.prototype.cellHtml = function (x, y) {
@@ -1609,7 +1698,7 @@
     if ((n || its.length) > 1) cls += ' multi';
     if (steps != null) cls += ' reach' + (n || its.length ? '' : ' empty');
     if (this.move === key) cls += ' sel';
-    if (this.isTargetPlace(key)) cls += ' tgt';
+    if (this.isTargetPlace(key)) cls += ' tgt' + (this.fx.target ? ' fresh' : '');
     if (this.fromCells[key] && !n) cls += ' from';
     if (s && s.hits.indexOf(key) >= 0) cls += ' hit' + (s.kind === 'blocked' ? ' blk' : '');
     var inner = '';
@@ -1628,7 +1717,7 @@
       var sm = statusMark(lone, m.status);
       if (sm) inner += '<span class="nt-cb br c-' + sm[1] + '" title="' + esc(sm[2]) + '"><i class="ti ti-' + sm[0] + '"></i></span>';
     }
-    if (this.isTargetPlace(key) && !n && !its.length && (t.walk || t.sight === 'block')) inner += '<i class="ti ti-crosshair nt-mk"></i>';
+    if (this.isTargetPlace(key) && !n && !its.length && (t.walk || t.sight === 'block')) inner += '<i class="ti ti-crosshair nt-mk' + (this.fx.target ? ' nt-pop' : '') + '"></i>';
     var tip = key + ' ' + t.name + (steps != null ? '（移動 ' + steps + '）' : '');
     return '<div class="' + cls + '" data-cell="' + key + '" title="' + esc(tip) + '">' + inner + '</div>';
   };
@@ -1678,8 +1767,8 @@
     var m = this.m;
     var h = ['<div class="nt-net">'];
     m.layers.forEach(function (L, li) {
-      if (li) h.push(linkSvg(m.layers[li - 1].length, L.length));
-      h.push('<div class="nt-layer" style="grid-template-columns:repeat(' + L.length + ',minmax(0,1fr))">');
+      if (li) h.push(linkSvg(m.layers[li - 1].length, L.length, li));
+      h.push('<div class="nt-layer" style="grid-template-columns:repeat(' + L.length + ',minmax(0,1fr));--li:' + li + '">');
       L.forEach(function (n) { h.push(self.nodeHtml(n)); });
       h.push('</div>');
     });
@@ -1694,12 +1783,12 @@
     var cls = 'nt-node' + (foes.length ? ' ice' : '') + (shut(n) ? ' shut' : '') + (n.goal ? ' goal' : '');
     if (this.reach && this.reach[n.id] != null) cls += ' reach';
     if (this.move === n.id) cls += ' sel';
-    if (this.isTargetPlace(n.id)) cls += ' tgt';
+    if (this.isTargetPlace(n.id)) cls += ' tgt' + (this.fx.target ? ' fresh' : '');
     var k = n.kind ? m.kinds[n.kind] : null;
     var toks = this.unitsAt(n.id).map(function (u) { return self.tokHtml(u); }).join('') +
       this.itemsAt(n.id).map(function (it) { return self.itemHtml(it); }).join('');
     if (this.actor && this.move === n.id) toks += this.tokHtml(this.actor, true);
-    if (this.isTargetPlace(n.id)) toks += '<i class="ti ti-crosshair nt-mk"></i>';
+    if (this.isTargetPlace(n.id)) toks += '<i class="ti ti-crosshair nt-mk' + (this.fx.target ? ' nt-pop' : '') + '"></i>';
     var facts = nodeFacts(m, n);
     var tip = n.name + (facts.length ? '（' + facts.join('・') + '）' : '') + (foes.length ? '　敵：' + names(foes) : '');
     return '<div class="' + cls + '" data-node="' + n.id + '" title="' + esc(tip) + '">' +
@@ -1712,7 +1801,7 @@
   };
 
   // 上の層の全ノードと下の層の全ノードをつなぐ線
-  function linkSvg(a, b) {
+  function linkSvg(a, b, li) {
     var xs = [];
     var lines = [];
     var i;
@@ -1721,7 +1810,7 @@
     var lo = Math.min.apply(null, xs);
     var hi = Math.max.apply(null, xs);
     if (hi > lo) lines.push([lo, 8, hi, 8]);
-    return '<svg class="nt-link" viewBox="0 0 100 16" preserveAspectRatio="none" aria-hidden="true">' + lines.map(function (l) {
+    return '<svg class="nt-link" style="--li:' + li + '" viewBox="0 0 100 16" preserveAspectRatio="none" aria-hidden="true">' + lines.map(function (l) {
       return '<line x1="' + l[0] + '" y1="' + l[1] + '" x2="' + l[2] + '" y2="' + l[3] + '" vector-effect="non-scaling-stroke"/>';
     }).join('') + '</svg>';
   }
@@ -1736,7 +1825,7 @@
   };
 
   Board.prototype.sendLabel = function () {
-    return this.sent ? '<i class="ti ti-check"></i>送信済み' : '<i class="ti ti-send"></i>送信';
+    return this.sent ? '<i class="ti ti-check' + (this.fx && this.fx.sent ? ' nt-pop' : '') + '"></i>送信済み' : '<i class="ti ti-send"></i>送信';
   };
 
   Board.prototype.previewHtml = function () {
