@@ -1,8 +1,8 @@
-/*! NT89 battle board v1.4.0 | ネオ東京2089 戦闘盤面 | MIT License */
+/*! NT89 battle board v1.5.0 | ネオ東京2089 戦闘盤面 | MIT License */
 (function (root) {
   'use strict';
 
-  var VERSION = '1.4.0';
+  var VERSION = '1.5.0';
   var MAX_SIDE = 10;
   var LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
@@ -183,9 +183,9 @@
     '.nt89 .nt-sw.sw-reach{background:var(--bga)}',
     '.nt89 .nt-sw.sw-reach::after{content:"";width:6px;height:6px;border-radius:50%;background:var(--ta);opacity:.5}',
     // ネット空間
-    '.nt89 .nt-net{display:flex;flex-direction:column;max-width:460px;margin:0 auto;padding:2px}',
+    '.nt89 .nt-net{position:relative;display:flex;flex-direction:column;max-width:460px;margin:0 auto;padding:2px}',
     '.nt89 .nt-layer{display:grid;gap:8px}',
-    '.nt89 .nt-node{border:1px solid var(--bds);background:var(--s2);border-radius:6px;padding:6px 7px;min-height:54px;min-width:0;cursor:pointer;display:flex;flex-direction:column;gap:5px}',
+    '.nt89 .nt-node{position:relative;border:1px solid var(--bds);background:var(--s2);border-radius:6px;padding:6px 7px;min-height:54px;min-width:0;cursor:pointer;display:flex;flex-direction:column;gap:5px}',
     '.nt89 .nt-node.ice{border-color:var(--tw);background:var(--bgw)}',
     '.nt89 .nt-node.reach{border-style:dashed;border-color:var(--ta)}',
     '.nt89 .nt-node.reach:not(.ice){background:var(--bga)}',
@@ -315,7 +315,23 @@
     '.nt89 .nt-pop{display:inline-block;animation:nt-pop .3s cubic-bezier(.3,1.5,.6,1) backwards}',
     '.nt89 .nt-link line{stroke-dasharray:4 3;animation:nt-flow 1.8s linear infinite}',
     '.nt89 .nt-runner{fill:var(--fg)}',
-    '@media (prefers-reduced-motion:reduce){.nt89 *{animation:none!important}}'
+    // ネット風（net のときだけ）: 走査線・照準の角・ICE の乱れ・見出しのカーソル。文字の復号は decode()
+    '@keyframes nt-scan{0%{top:0;opacity:0}12%{opacity:.7}88%{opacity:.7}100%{top:100%;opacity:0}}',
+    '@keyframes nt-br1{from{transform:translate(-6px,-6px);opacity:0}}',
+    '@keyframes nt-br2{from{transform:translate(6px,6px);opacity:0}}',
+    '@keyframes nt-glitch{0%,90%,100%{transform:none;clip-path:none}91%{transform:translateX(-2px);clip-path:inset(0 0 55% 0)}93%{transform:translateX(2px);clip-path:inset(40% 0 0 0)}95%{transform:translateX(-1px);clip-path:inset(20% 0 30% 0)}96%{transform:none;clip-path:none}}',
+    '@keyframes nt-blink{0%{opacity:1}50%{opacity:0}}',
+    '.nt89 .nt-scan{position:absolute;left:0;right:0;top:0;height:2px;background:var(--ta);opacity:0;pointer-events:none;z-index:5;animation:nt-scan .9s .15s ease-in-out}',
+    '.nt89 .nt-node.sel::before,.nt89 .nt-node.sel::after,.nt89 .nt-node.tgt::before,.nt89 .nt-node.tgt::after{content:"";position:absolute;width:9px;height:9px;border:0 solid var(--ta);pointer-events:none}',
+    '.nt89 .nt-node.tgt::before,.nt89 .nt-node.tgt::after{border-color:var(--td)}',
+    '.nt89 .nt-node::before{left:-6px;top:-6px;border-top-width:2px!important;border-left-width:2px!important}',
+    '.nt89 .nt-node::after{right:-6px;bottom:-6px;border-bottom-width:2px!important;border-right-width:2px!important}',
+    '.nt89 .nt-node.snap::before{animation:nt-br1 .28s ease-out backwards}',
+    '.nt89 .nt-node.snap::after{animation:nt-br2 .28s ease-out backwards}',
+    '.nt89 .nt-node.ice .nt-nl{animation:nt-glitch 5s steps(1,end) infinite;animation-delay:calc(var(--li,0) * -1.7s)}',
+    '.nt89 .nt-title.net::after{content:"_";margin-left:2px;opacity:0}',
+    '.nt89.intro .nt-title.net::after{animation:nt-blink .5s steps(1,end) 6}',
+    '@media (prefers-reduced-motion:reduce){.nt89 *,.nt89 *::before,.nt89 *::after{animation:none!important}}'
   ].join('\n');
 
   // ---------------------------------------------------------------- 小道具
@@ -1455,7 +1471,10 @@
     }
     h.push('</div>');
     this.el.innerHTML = h.join('');
-    if (!this.fx.calm) this.drawLines();
+    if (!this.fx.calm) {
+      this.drawLines();
+      decode(this.el);
+    }
     this.drawn = true;
     this.lastMove = this.move;
     this.lastTarget = tk;
@@ -1474,6 +1493,47 @@
       ln.classList.add('fresh');
     });
   };
+
+  // 文字の復号（net の演出）。data-dec の付いた文字を、ばらばらの文字から左から順に本来の文字へ戻す。
+  // data-dec の値は始めるまでの ms。描き直されて要素が消えたら止める
+  var DEC_ASCII = '0123456789ABCDEF#%&*<>/';
+  var DEC_WIDE = 'アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン';
+  var DEC_MS = 420;
+
+  function decode(root0) {
+    var els = [].slice.call(root0.querySelectorAll('[data-dec]'));
+    if (!els.length || typeof requestAnimationFrame !== 'function') return;
+    var jobs = els.map(function (el) {
+      return { el: el, text: chars(el.textContent), delay: Number(el.getAttribute('data-dec')) || 0 };
+    });
+    var t0 = null;
+    var noise = function (c, k) {
+      if (c === ' ' || c === '　') return c;
+      var set = c.charCodeAt(0) < 0x80 ? DEC_ASCII : DEC_WIDE;
+      return set.charAt((c.charCodeAt(0) * 7 + k * 13) % set.length);
+    };
+    var step = function (now) {
+      if (t0 == null) t0 = now;
+      var t = now - t0;
+      var k = Math.floor(t / 55); // 文字の入れ替わりは 55ms ごと（毎フレームだと読めないほど速い）
+      var live = false;
+      jobs.forEach(function (j) {
+        if (!j.el.isConnected || j.done) return;
+        var len = j.text.length;
+        var shown = Math.floor((t - j.delay) / DEC_MS * len);
+        if (shown >= len) {
+          j.el.textContent = j.text.join('');
+          j.done = true;
+          return;
+        }
+        live = true;
+        j.el.textContent = j.text.map(function (c, i) { return i < shown ? c : noise(c, k + i); }).join('');
+      });
+      if (live) requestAnimationFrame(step);
+    };
+    jobs.forEach(function (j) { j.el.textContent = j.text.map(function (c, i) { return noise(c, i); }).join(''); });
+    requestAnimationFrame(step);
+  }
 
   Board.prototype.targetKey = function () {
     var t = this.target;
@@ -1568,7 +1628,8 @@
   Board.prototype.headHtml = function () {
     var m = this.m;
     return '<div class="nt-head"><i class="ti ti-' + (m.mode === 'net' ? 'network' : 'swords') + '"></i>' +
-      '<span class="nt-title">' + (m.mode === 'net' ? 'NET　' : '') + esc(m.title) + '</span>' +
+      '<span class="nt-title' + (m.mode === 'net' ? ' net' : '') + '"' + (m.mode === 'net' && this.fx.intro ? ' data-dec="0"' : '') + '>' +
+      (m.mode === 'net' ? 'NET　' : '') + esc(m.title) + '</span>' +
       (m.round ? '<span class="nt-round">R' + esc(m.round) + '</span>' : '') + '</div>';
   };
 
@@ -1766,6 +1827,8 @@
     var self = this;
     var m = this.m;
     var h = ['<div class="nt-net">'];
+    // 盤が出たとき、上から下へ走査線が 1 本通る
+    if (this.fx.intro && !this.fx.calm) h.push('<span class="nt-scan" aria-hidden="true"></span>');
     m.layers.forEach(function (L, li) {
       if (li) h.push(linkSvg(m.layers[li - 1].length, L.length, li));
       h.push('<div class="nt-layer" style="grid-template-columns:repeat(' + L.length + ',minmax(0,1fr));--li:' + li + '">');
@@ -1784,6 +1847,10 @@
     if (this.reach && this.reach[n.id] != null) cls += ' reach';
     if (this.move === n.id) cls += ' sel';
     if (this.isTargetPlace(n.id)) cls += ' tgt' + (this.fx.target ? ' fresh' : '');
+    // 選び直したノードは、照準の角が締まり、名前が復号される
+    var snap = (this.fx.move && this.move === n.id) || (this.fx.target && this.isTargetPlace(n.id));
+    if (snap) cls += ' snap';
+    var dec = this.fx.intro ? 150 + n.layer * 90 : snap ? 0 : -1;
     var k = n.kind ? m.kinds[n.kind] : null;
     var toks = this.unitsAt(n.id).map(function (u) { return self.tokHtml(u); }).join('') +
       this.itemsAt(n.id).map(function (it) { return self.itemHtml(it); }).join('');
@@ -1793,7 +1860,7 @@
     var tip = n.name + (facts.length ? '（' + facts.join('・') + '）' : '') + (foes.length ? '　敵：' + names(foes) : '');
     return '<div class="' + cls + '" data-node="' + n.id + '" title="' + esc(tip) + '">' +
       '<div class="nt-nh"><i class="ti ti-' + esc(nodeIcon(m, n)) + (k ? ' c-' + k.color + ' nt-ki' : '') + '"></i>' +
-      '<span class="nt-nl">' + esc(n.label) + '</span>' +
+      '<span class="nt-nl"' + (dec >= 0 ? ' data-dec="' + dec + '"' : '') + '>' + esc(n.label) + '</span>' +
       (n.dv ? '<span class="nt-ndv" title="難易度">' + esc(n.dv) + '</span>' : '') +
       (n.goal ? '<i class="ti ti-flag nt-goal" title="ゴール"></i>' : '') +
       '<span class="nt-nid">' + n.id + '</span></div>' +

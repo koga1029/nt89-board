@@ -20,18 +20,19 @@ GM（Claude）は毎ターン **盤面 JSON ＋ 数行の呼び出しコード**
   行動パネルには「敵から」自分が見えているかも出るので、どこへ動くか盤の上で決められる
 - 移動の経路と、前のターンの移動の跡を盤に線で描く
 - **盤が出たときに前のターンを短く再生する**（動いた人が跡をたどって着く、受けたダメージが「−4」と浮かんで HP の縁が減る）。
-  選んだ経路や射線は出発点から引かれる。動きを減らす設定の人には動かさない
+  選んだ経路や射線は出発点から引かれる。ネット空間では文字の復号・走査線・照準の角・ICE の乱れが付く。
+  動きを減らす設定の人には動かさない
 - ダイスは振らない。判定はすべて GM
 
 ## 呼び出し
 
 ```html
 <div id="nt-board"></div>
-<script src="https://cdn.jsdelivr.net/gh/koga1029/nt89-board@v1.4.0/dist/battle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/koga1029/nt89-board@v1.5.0/dist/battle.min.js"></script>
 <script>NT89.render('#nt-board', { ...盤面JSON... })</script>
 ```
 
-URL は必ず**タグ（`@v1.4.0`）かコミットで固定**する。ブランチ指定（`@main`）は jsDelivr のキャッシュが残り、
+URL は必ず**タグ（`@v1.5.0`）かコミットで固定**する。ブランチ指定（`@main`）は jsDelivr のキャッシュが残り、
 更新が反映されたりされなかったりする。
 
 `NT89.render(描画先, 盤面)` の盤面は、オブジェクトでも JSON 文字列でもよい。
@@ -225,10 +226,10 @@ python -m http.server 8089 --directory nt89-board
 ## 更新して配信し直す
 
 1. `src/battle.js` を直し、プレビューで確かめる
-2. `src/battle.js` 冒頭と `package.json` の版を上げる（例: 1.4.1）
+2. `src/battle.js` 冒頭と `package.json` の版を上げる（例: 1.5.1）
 3. `npm run build`
-4. コミットして、新しいタグ（`v1.4.1` など）を打って push
-5. GM 用メモの URL の `@v1.4.0` を新しいタグに書き換える
+4. コミットして、新しいタグ（`v1.5.1` など）を打って push
+5. GM 用メモの URL の `@v1.5.0` を新しいタグに書き換える
 
 **一度打ったタグは付け直さない。**jsDelivr はタグの中身を長くキャッシュするので、同じ名前で中身を変えても届かない。
 
