@@ -7,11 +7,11 @@
 
 ```html
 <div id="nt-board"></div>
-<script src="https://cdn.jsdelivr.net/gh/koga1029/nt89-board@v1.5.0/dist/battle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/koga1029/nt89-board@v1.4.0/dist/battle.min.js"></script>
 <script>NT89.render('#nt-board', {盤面JSON})</script>
 ```
 
-- URL はこのまま使う（`@v1.5.0` を `@main` などに変えない）。
+- URL はこのまま使う（`@v1.4.0` を `@main` などに変えない）。
 - 盤面は**毎ターン全部書く**。ウィジェットは前のターンを覚えていない。
 - 戦闘が終わったら出さない。
 
@@ -149,4 +149,4 @@
 描画は止まらないので、次のターンで直せばよい。
 JSON として読めない（カンマ抜けなど）ときだけ、盤の代わりにエラーが出る。
 
-全部の仕様: https://github.com/koga1029/nt89-board/blob/v1.5.0/docs/spec.md
+全部の仕様: https://github.com/koga1029/nt89-board/blob/v1.4.0/docs/spec.md
